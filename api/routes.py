@@ -21,8 +21,8 @@ from core.llm_client import MODEL_NAME
 from core.metrics import summarize
 from core.orchestrator import MAX_STEPS, Agents, call_validated, run_turn, stream_turn
 from core.stubs import stub_agents
-from core.task_selection import select_task
-from schemas.messages import StudentProfile
+from agents.evaluator.agent import propose_task
+from schemas.messages import StudentProfile, TaskRequest
 
 STUDENT_ID_PATTERN = r"^[\w.\-]+$"
 
@@ -64,7 +64,8 @@ def _bank_next_task(req, err):
     tasks = bank.all_tasks()
     with _state_lock:
         solved = set(_sessions.get(req.student_id, {}).get("solved", []))
-    return select_task(tasks, req, solved)
+    llm = get_llm() if _real_checker and os.getenv("USE_LLM_SELECTOR") == "1" else None
+    return propose_task(tasks, req, solved, llm)
 
 
 if _real_checker and bank.all_tasks():
@@ -124,6 +125,8 @@ def info():
         "memory": _agents.memory_backend,
         "max_steps": MAX_STEPS,
         "bank": len(bank.all_tasks()),
+        "checker_runner": os.getenv("CHECKER_RUNNER", "local") if _real_checker else None,
+        "selector": ("llm" if os.getenv("USE_LLM_SELECTOR") == "1" else "rules") if _real_checker else "stub",
         "demo": _demo_enabled(),
         "model": MODEL_NAME if _real_checker or _real_tutor else None,
         "checker_prompt_version": CHECKER_PROMPT_VERSION,
@@ -245,6 +248,14 @@ def profile(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_
         except Exception:
             log.exception("profile read failed: student=%s", student_id)
             raise HTTPException(status_code=503, detail="Память недоступна. Попробуйте позже.")
+
+
+@router.post("/recommend/{student_id}")
+def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_ID_PATTERN)):
+    student = profile(student_id)
+    req = TaskRequest(student_id=student_id, topic=next(iter(student.weak_topics), "основы"),
+                      level=student.level, solved_task_ids=student.solved_task_ids)
+    return _bank_next_task(req, None)
 
 
 @router.get("/session/{student_id}")

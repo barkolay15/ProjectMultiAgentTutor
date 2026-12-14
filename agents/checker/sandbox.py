@@ -6,30 +6,41 @@
     {"task_id": "...", "entry_point": "имя_функции",
      "statement": "...", "tests": ["assert f(1) == 2", ...]}
 
-ВАЖНО: это не настоящая песочница. Код запускается отдельным процессом с
-таймаутом, ограничением процессорного времени и чистым окружением, но он
-может читать файлы пользователя. Поэтому для демо запускаем только задачи
-из нашего набора, а не произвольный код из интернета.
+CHECKER_RUNNER=docker запускает каждую проверку в новом контейнере.
+Режим local подходит для доверенного кода: отдельный процесс видит файлы хоста.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 from schemas.messages import CheckRequest, CheckVerdict
 
 # Задачи лежат в benchmarks/datasets: tasks_sample.json (примеры для тестов) и tasks.json (набор Олега)
 DATASETS = Path(__file__).resolve().parents[2] / "benchmarks" / "datasets"
 TASK_FILES = ("tasks_sample.json", "tasks.json")
+DOCKER_IMAGE = "python:3.12-slim"
 
 # Код-раннер, выполняется в отдельном процессе. Результат печатается JSON-ом
 # после маркера, чтобы print() студента его не ломал.
 _RUNNER = r"""
-import ast, json, sys, traceback
+import ast, json, os, sys, traceback
 MARK = "@@RESULT@@"
-code = open(sys.argv[1], encoding="utf-8").read()
-tests = json.load(open(sys.argv[2], encoding="utf-8"))
+if len(sys.argv) > 1:
+    code = open(sys.argv[1], encoding="utf-8").read()
+    tests = json.load(open(sys.argv[2], encoding="utf-8"))
+    result_stream = sys.stdout
+else:
+    request = json.load(sys.stdin)
+    code, tests = request["code"], request["tests"]
+    # Не передаём произвольный вывод студента в буфер Docker CLI на хосте.
+    result_stream = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
+    with open(os.devnull, "wb") as sink:
+        os.dup2(sink.fileno(), sys.stdout.fileno())
+        os.dup2(sink.fileno(), sys.stderr.fileno())
 ns = {}
 out = {"error_type": None, "traceback_short": None, "failed": [], "details": [], "ran": False}
 
@@ -65,7 +76,7 @@ else:
             if out["error_type"] is None:
                 out["error_type"] = type(e).__name__
                 out["traceback_short"] = "".join(traceback.format_exception_only(type(e), e)).strip()[:300]
-print(MARK + json.dumps(out, ensure_ascii=False))
+print(MARK + json.dumps(out, ensure_ascii=False), file=result_stream, flush=True)
 """
 
 
@@ -88,22 +99,67 @@ def _limits():  # выполняется в дочернем процессе д
         pass
 
 
-def run_tests(task: dict, student_code: str, timeout: float = 5.0) -> CheckVerdict:
-    tid = task["task_id"]
+def _run_local(tests: list[str], student_code: str, timeout: float) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "runner.py").write_text(_RUNNER, encoding="utf-8")
         (tmp_path / "student.py").write_text(student_code, encoding="utf-8")
-        (tmp_path / "tests.json").write_text(json.dumps(task["tests"]), encoding="utf-8")
+        (tmp_path / "tests.json").write_text(json.dumps(tests), encoding="utf-8")
+        return subprocess.run(
+            [sys.executable, "-I", "runner.py", "student.py", "tests.json"],
+            cwd=tmp, capture_output=True, text=True, timeout=timeout,
+            env={}, preexec_fn=_limits if sys.platform != "win32" else None,
+        )
+
+
+def _run_docker(tests: list[str], student_code: str, timeout: float) -> subprocess.CompletedProcess:
+    name = f"tutor-check-{uuid4().hex}"
+    command = [
+        "docker", "run", "--rm", "--interactive", "--pull=never", "--name", name,
+        "--network=none", "--read-only", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--user=65534:65534",
+        "--memory=128m", "--memory-swap=128m", "--cpus=1", "--pids-limit=32",
+        "--log-driver=none", "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
+        "--workdir=/tmp", DOCKER_IMAGE,
+        "timeout", "--kill-after=1s", f"{timeout}s", "python", "-I", "-c", _RUNNER,
+    ]
+    try:
+        proc = subprocess.run(
+            command, input=json.dumps({"code": student_code, "tests": tests}),
+            capture_output=True, encoding="utf-8", errors="replace", timeout=timeout + 10,
+        )
+    except FileNotFoundError as e:
+        raise RuntimeError("Docker CLI не найден") from e
+    except subprocess.TimeoutExpired as e:
+        # Таймаут CLI отличается от таймаута программы внутри контейнера.
         try:
-            proc = subprocess.run(
-                [sys.executable, "-I", "runner.py", "student.py", "tests.json"],
-                cwd=tmp, capture_output=True, text=True, timeout=timeout,
-                env={}, preexec_fn=_limits if sys.platform != "win32" else None,
+            subprocess.run(
+                ["docker", "rm", "--force", name], capture_output=True, timeout=5,
             )
-        except subprocess.TimeoutExpired:
-            return CheckVerdict(task_id=tid, passed=False, error_type="Timeout", tests_total=len(task["tests"]),
-                                traceback_short=f"Код работает дольше {timeout} с")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        raise RuntimeError("Docker не вернул результат проверки вовремя") from e
+    if proc.returncode not in (0, 124) and "@@RESULT@@" not in proc.stdout and proc.stderr.strip().lower().startswith(("docker:", "failed to connect", "permission denied", "cannot connect")):
+        raise RuntimeError(f"Docker недоступен: {proc.stderr.strip()[:300]}")
+    if proc.returncode in (125, 126, 127):
+        raise RuntimeError(f"Не удалось запустить Docker runner: {proc.stderr.strip()[:300]}")
+    if proc.returncode == 124:
+        raise subprocess.TimeoutExpired(command, timeout)
+    return proc
+
+
+def run_tests(task: dict, student_code: str, timeout: float = 5.0) -> CheckVerdict:
+    tid = task["task_id"]
+    tests = task["tests"]
+    runner = os.getenv("CHECKER_RUNNER", "local")
+    if runner not in ("local", "docker"):
+        raise ValueError(f"Неизвестный CHECKER_RUNNER: {runner}")
+    execute = _run_docker if runner == "docker" else _run_local
+    try:
+        proc = execute(tests, student_code, timeout)
+    except subprocess.TimeoutExpired:
+        return CheckVerdict(task_id=tid, passed=False, error_type="Timeout", tests_total=len(tests),
+                            traceback_short=f"Код работает дольше {timeout} с")
 
     marker = "@@RESULT@@"
     line = next((ln for ln in reversed(proc.stdout.splitlines()) if ln.startswith(marker)), None)

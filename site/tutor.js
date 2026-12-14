@@ -1,0 +1,100 @@
+import { sprite } from './sprites.js'
+
+async function request(path, data) {
+  const response = await fetch(path, {
+    ...(data && {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}),
+    signal: AbortSignal.timeout(60000),
+  })
+  if (!response.ok) throw new Error(String(response.status))
+  return response.json()
+}
+
+const status = request('/info').catch(() => null)
+let selected
+export async function connect(student, find, random) {
+  const info = await status
+  if (info?.checker !== 'real' || info.tutor !== 'llm') return
+  const btn = document.querySelector('#random')
+  btn.textContent = 'Подбери мне задачу'
+  btn.onclick = async () => {
+    btn.disabled = true
+    btn.textContent = 'Подбираю…'
+    try {
+      const t = await request('/recommend/' + student, {})
+      if (!find(t.task_id)) throw new Error()
+      location.hash = 'task/' + t.task_id
+    } catch {
+      btn.textContent = 'Случайная задача'
+      btn.onclick = random
+    } finally {
+      if (btn.disabled && btn.onclick !== random) btn.textContent = 'Подбери мне задачу'
+      btn.disabled = false
+    }
+  }
+}
+
+export async function profile(student, target) {
+  const info = await status
+  if (!info?.memory || !target) return
+  try {
+    const data = await request('/profile/' + student)
+    target.textContent = 'С репетитором решено ' + data.solved_task_ids.length +
+      (data.weak_topics.length ? '. Стоит повторить — ' + data.weak_topics.join(', ') : '')
+  } catch { target.textContent = 'Профиль репетитора пока недоступен.' }
+}
+
+export async function mountTutor(root, student, task, getCode, solved) {
+  const info = await status
+  if (!root.isConnected || info?.tutor !== 'llm') return
+  const canCheck = info.checker === 'real' && info.checker_runner === 'docker'
+  root.innerHTML = `<div class="mentor-title">${sprite('snake')}<strong>Спроси Питончика</strong></div>
+    <div role="log" class="dialogue"></div>
+    <form><input required maxlength="2000" autocomplete="off" aria-label="Вопрос репетитору" placeholder="Например, как работает range?"><button aria-label="Отправить">↑</button></form>
+    ${canCheck ? '<button class="review">Проверить код с репетитором ↗</button>' : ''}
+    <small>Вопросы${canCheck ? ' и код по кнопке разбора' : ''} отправляются в GigaChat.</small>`
+  const log = root.querySelector('.dialogue'), input = root.querySelector('input')
+  function say(text, cls) {
+    const p = document.createElement('p')
+    p.className = cls
+    p.textContent = text
+    log.append(p)
+    log.scrollTop = log.scrollHeight
+    return p
+  }
+  async function send(review) {
+    const code = review ? getCode() : null
+    const message = review ? 'Проверь моё решение и объясни результат.' : input.value.trim()
+    if (!message || input.disabled) return
+    if (review && (!code.trim() || code.length > 10000)) return say('Нужно от 1 до 10 000 символов кода.', 'assistant')
+    if (!review) input.value = ''
+    const controls = root.querySelectorAll('input,button')
+    controls.forEach(c => c.disabled = true)
+    say(message, 'student')
+    const pending = say(review ? 'Запускаю тесты…' : 'Думаю…', 'assistant')
+    try {
+      if (selected !== task.id) {
+        await request('/session/' + student + '/task', {task_id:task.id})
+        selected = task.id
+      }
+      const result = await request('/chat', {student_id:student, task_id:task.id, message, code})
+      pending.remove()
+      const v = result.verdict
+      if (v) {
+        if (v.passed) { solved(); selected = null }
+        const count = v.tests_passed == null ? '' : ' · ' + v.tests_passed + ' из ' + v.tests_total
+        say('Docker · ' + (v.passed ? 'Решено' : v.error_type || 'Ошибка') + count, 'result')
+      }
+      if (result.analysis?.summary) say(result.analysis.summary, 'assistant')
+      say(result.reply, 'assistant')
+      if (result.errors?.length) say('Часть агентов не ответила. Повтори запрос позже.', 'result')
+    } catch {
+      selected = null
+      pending.textContent = 'Не удалось получить ответ. Проверь подключение к API и повтори запрос.'
+      if (!review) input.value = message
+    } finally {
+      controls.forEach(c => c.disabled = false)
+    }
+  }
+  root.querySelector('form').onsubmit = e => { e.preventDefault(); send(false) }
+  if (canCheck) root.querySelector('.review').onclick = () => send(true)
+}

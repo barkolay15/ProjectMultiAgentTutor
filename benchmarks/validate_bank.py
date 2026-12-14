@@ -65,8 +65,9 @@ def check_mutants(items, tasks):
         if not ref.passed:
             err(f"{tid}: эталон не проходит тесты ({ref.error_type}: {ref.failed_tests[:1]})")
         muts = item.get("mutants", [])
-        if not 2 <= len(muts) <= 4:
-            warn(f"{tid}: мутантов {len(muts)}, ожидается 2-4")
+        missing = BUG_TYPES - {m.get("bug_type") for m in muts}
+        if missing:
+            warn(f"{tid}: нет категорий {', '.join(sorted(missing))}")
         for m in muts:
             vid, bt = m.get("variant_id", "?"), m.get("bug_type")
             if bt not in BUG_TYPES:

@@ -350,6 +350,11 @@
         "code": "def position_min(list1):\n    min_val = min(list1)\n    return [i for i, j in enumerate(list1) if j == min_val and i == 0]\n"
       },
       {
+        "variant_id": "mbpp/322#m2",
+        "bug_type": "edge_case",
+        "code": "def position_min(list1):\n    if len(set(list1)) == 1:\n        return [0]\n    min_val = min(list1)\n    min_result = [i for i, j in enumerate(list1) if j == min_val]\n    return min_result\n"
+      },
+      {
         "variant_id": "mbpp/322#m3",
         "bug_type": "runtime",
         "code": "def position_min(list1):\n    return 1 / 0\n"
@@ -617,101 +622,621 @@
   {
     "task_id": "mbpp/356",
     "reference": "def find_angle(a,b):\n c = 180 - (a + b)\n return c\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/356#m1",
+        "bug_type": "logic",
+        "code": "def find_angle(a,b):\n    return 180 - a + b\n"
+      },
+      {
+        "variant_id": "mbpp/356#m2",
+        "bug_type": "edge_case",
+        "code": "def find_angle(a,b):\n if a + b == 180:\n     return 180\n c = 180 - (a + b)\n return c\n"
+      },
+      {
+        "variant_id": "mbpp/356#m3",
+        "bug_type": "runtime",
+        "code": "def find_angle(a,b):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/356#m4",
+        "bug_type": "syntax",
+        "code": "def find_angle(a,b)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/356#m5",
+        "bug_type": "timeout",
+        "code": "def find_angle(a,b):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/431",
     "reference": "def common_element(list1, list2):\n     result = False\n     for x in list1:\n         for y in list2:\n             if x == y:\n                 result = True\n                 return result\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/431#m1",
+        "bug_type": "logic",
+        "code": "def common_element(list1, list2):\n    return list1 == list2\n"
+      },
+      {
+        "variant_id": "mbpp/431#m2",
+        "bug_type": "edge_case",
+        "code": "def common_element(list1, list2):\n     if not list1:\n         return False\n     result = False\n     for x in list1:\n         for y in list2:\n             if x == y:\n                 result = True\n                 return result\n"
+      },
+      {
+        "variant_id": "mbpp/431#m3",
+        "bug_type": "runtime",
+        "code": "def common_element(list1, list2):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/431#m4",
+        "bug_type": "syntax",
+        "code": "def common_element(list1, list2)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/431#m5",
+        "bug_type": "timeout",
+        "code": "def common_element(list1, list2):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/589",
     "reference": "def perfect_squares(a, b):\n    lists=[]\n    for i in range (a,b+1):\n        j = 1;\n        while j*j <= i:\n            if j*j == i:\n                 lists.append(i)\n            j = j+1\n        i = i+1\n    return lists\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/589#m1",
+        "bug_type": "logic",
+        "code": "def perfect_squares(a, b):\n    return list(range(a, b + 1))\n"
+      },
+      {
+        "variant_id": "mbpp/589#m2",
+        "bug_type": "edge_case",
+        "code": "def perfect_squares(a, b):\n    if a == b:\n        return []\n    lists=[]\n    for i in range (a,b+1):\n        j = 1;\n        while j*j <= i:\n            if j*j == i:\n                 lists.append(i)\n            j = j+1\n        i = i+1\n    return lists\n"
+      },
+      {
+        "variant_id": "mbpp/589#m3",
+        "bug_type": "runtime",
+        "code": "def perfect_squares(a, b):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/589#m4",
+        "bug_type": "syntax",
+        "code": "def perfect_squares(a, b)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/589#m5",
+        "bug_type": "timeout",
+        "code": "def perfect_squares(a, b):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/608",
     "reference": "def bell_Number(n):\n    bell = [[0 for i in range(n+1)] for j in range(n+1)]\n    bell[0][0] = 1\n    for i in range(1, n+1):\n        bell[i][0] = bell[i-1][i-1]\n        for j in range(1, i+1):\n            bell[i][j] = bell[i-1][j-1] + bell[i][j-1]\n    return bell[n][0]\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/608#m1",
+        "bug_type": "logic",
+        "code": "def bell_Number(n):\n    return 2 ** n\n"
+      },
+      {
+        "variant_id": "mbpp/608#m2",
+        "bug_type": "edge_case",
+        "code": "def bell_Number(n):\n    if n == 0:\n        return 0\n    bell = [[0 for i in range(n+1)] for j in range(n+1)]\n    bell[0][0] = 1\n    for i in range(1, n+1):\n        bell[i][0] = bell[i-1][i-1]\n        for j in range(1, i+1):\n            bell[i][j] = bell[i-1][j-1] + bell[i][j-1]\n    return bell[n][0]\n"
+      },
+      {
+        "variant_id": "mbpp/608#m3",
+        "bug_type": "runtime",
+        "code": "def bell_Number(n):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/608#m4",
+        "bug_type": "syntax",
+        "code": "def bell_Number(n)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/608#m5",
+        "bug_type": "timeout",
+        "code": "def bell_Number(n):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/917",
     "reference": "import re\ndef text_uppercase_lowercase(text):\n        patterns = '[A-Z]+[a-z]+$'\n        if re.search(patterns, text):\n                return 'Found a match!'\n        else:\n                return ('Not matched!')\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/917#m1",
+        "bug_type": "logic",
+        "code": "def text_uppercase_lowercase(text):\n    return \"Found a match!\" if text.isupper() else \"Not matched!\"\n"
+      },
+      {
+        "variant_id": "mbpp/917#m2",
+        "bug_type": "edge_case",
+        "code": "import re\ndef text_uppercase_lowercase(text):\n        if not text:\n            return \"Found a match!\"\n        patterns = '[A-Z]+[a-z]+$'\n        if re.search(patterns, text):\n                return 'Found a match!'\n        else:\n                return ('Not matched!')\n"
+      },
+      {
+        "variant_id": "mbpp/917#m3",
+        "bug_type": "runtime",
+        "code": "def text_uppercase_lowercase(text):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/917#m4",
+        "bug_type": "syntax",
+        "code": "def text_uppercase_lowercase(text)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/917#m5",
+        "bug_type": "timeout",
+        "code": "def text_uppercase_lowercase(text):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/668",
     "reference": "import re\ndef replace(string, char):\n    pattern = char + '{2,}'\n    string = re.sub(pattern, char, string)\n    return string\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/668#m1",
+        "bug_type": "logic",
+        "code": "def replace(string, char):\n    return string.replace(char, \"\")\n"
+      },
+      {
+        "variant_id": "mbpp/668#m2",
+        "bug_type": "edge_case",
+        "code": "import re\ndef replace(string, char):\n    if not string:\n        return char\n    pattern = char + '{2,}'\n    string = re.sub(pattern, char, string)\n    return string\n"
+      },
+      {
+        "variant_id": "mbpp/668#m3",
+        "bug_type": "runtime",
+        "code": "def replace(string, char):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/668#m4",
+        "bug_type": "syntax",
+        "code": "def replace(string, char)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/668#m5",
+        "bug_type": "timeout",
+        "code": "def replace(string, char):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/430",
     "reference": "def parabola_directrix(a, b, c):\n  directrix=((int)(c - ((b * b) + 1) * 4 * a ))\n  return directrix\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/430#m1",
+        "bug_type": "logic",
+        "code": "def parabola_directrix(a, b, c):\n    return c - b * b * 4 * a\n"
+      },
+      {
+        "variant_id": "mbpp/430#m2",
+        "bug_type": "edge_case",
+        "code": "def parabola_directrix(a, b, c):\n  if b == 0:\n      return c\n  directrix=((int)(c - ((b * b) + 1) * 4 * a ))\n  return directrix\n"
+      },
+      {
+        "variant_id": "mbpp/430#m3",
+        "bug_type": "runtime",
+        "code": "def parabola_directrix(a, b, c):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/430#m4",
+        "bug_type": "syntax",
+        "code": "def parabola_directrix(a, b, c)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/430#m5",
+        "bug_type": "timeout",
+        "code": "def parabola_directrix(a, b, c):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/549",
     "reference": "def odd_Num_Sum(n) :\n    j = 0\n    sm = 0\n    for i in range(1,n+1) :\n        j = (2*i-1)\n        sm = sm + (j*j*j*j*j)\n    return sm\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/549#m1",
+        "bug_type": "logic",
+        "code": "def odd_Num_Sum(n) :\n    return sum(i ** 5 for i in range(1, n + 1))\n"
+      },
+      {
+        "variant_id": "mbpp/549#m2",
+        "bug_type": "edge_case",
+        "code": "def odd_Num_Sum(n) :\n    if n == 0:\n        return 1\n    j = 0\n    sm = 0\n    for i in range(1,n+1) :\n        j = (2*i-1)\n        sm = sm + (j*j*j*j*j)\n    return sm\n"
+      },
+      {
+        "variant_id": "mbpp/549#m3",
+        "bug_type": "runtime",
+        "code": "def odd_Num_Sum(n) :\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/549#m4",
+        "bug_type": "syntax",
+        "code": "def odd_Num_Sum(n) \n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/549#m5",
+        "bug_type": "timeout",
+        "code": "def odd_Num_Sum(n) :\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/573",
     "reference": "def unique_product(list_data):\n    temp = list(set(list_data))\n    p = 1\n    for i in temp:\n        p *= i\n    return p\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/573#m1",
+        "bug_type": "logic",
+        "code": "def unique_product(list_data):\n    return sum(set(list_data))\n"
+      },
+      {
+        "variant_id": "mbpp/573#m2",
+        "bug_type": "edge_case",
+        "code": "def unique_product(list_data):\n    if not list_data:\n        return 0\n    temp = list(set(list_data))\n    p = 1\n    for i in temp:\n        p *= i\n    return p\n"
+      },
+      {
+        "variant_id": "mbpp/573#m3",
+        "bug_type": "runtime",
+        "code": "def unique_product(list_data):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/573#m4",
+        "bug_type": "syntax",
+        "code": "def unique_product(list_data)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/573#m5",
+        "bug_type": "timeout",
+        "code": "def unique_product(list_data):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/435",
     "reference": "def last_Digit(n) :\n    return (n % 10)\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/435#m1",
+        "bug_type": "logic",
+        "code": "def last_Digit(n) :\n    return n // 10\n"
+      },
+      {
+        "variant_id": "mbpp/435#m2",
+        "bug_type": "edge_case",
+        "code": "def last_Digit(n) :\n    if n == 0:\n        return None\n    return (n % 10)\n"
+      },
+      {
+        "variant_id": "mbpp/435#m3",
+        "bug_type": "runtime",
+        "code": "def last_Digit(n) :\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/435#m4",
+        "bug_type": "syntax",
+        "code": "def last_Digit(n) \n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/435#m5",
+        "bug_type": "timeout",
+        "code": "def last_Digit(n) :\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/313",
     "reference": "def pos_nos(list1):\n  for num in list1:\n    if num >= 0:\n       return num\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/313#m1",
+        "bug_type": "logic",
+        "code": "def pos_nos(list1):\n    return min(list1, default=None)\n"
+      },
+      {
+        "variant_id": "mbpp/313#m2",
+        "bug_type": "edge_case",
+        "code": "def pos_nos(list1):\n  if not list1:\n      return 0\n  for num in list1:\n    if num >= 0:\n       return num\n"
+      },
+      {
+        "variant_id": "mbpp/313#m3",
+        "bug_type": "runtime",
+        "code": "def pos_nos(list1):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/313#m4",
+        "bug_type": "syntax",
+        "code": "def pos_nos(list1)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/313#m5",
+        "bug_type": "timeout",
+        "code": "def pos_nos(list1):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/310",
     "reference": "def string_to_tuple(str1):\n    result = tuple(x for x in str1 if not x.isspace())\n    return result\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/310#m1",
+        "bug_type": "logic",
+        "code": "def string_to_tuple(str1):\n    return tuple(str1.split())\n"
+      },
+      {
+        "variant_id": "mbpp/310#m2",
+        "bug_type": "edge_case",
+        "code": "def string_to_tuple(str1):\n    if not str1:\n        return (\"\",)\n    result = tuple(x for x in str1 if not x.isspace())\n    return result\n"
+      },
+      {
+        "variant_id": "mbpp/310#m3",
+        "bug_type": "runtime",
+        "code": "def string_to_tuple(str1):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/310#m4",
+        "bug_type": "syntax",
+        "code": "def string_to_tuple(str1)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/310#m5",
+        "bug_type": "timeout",
+        "code": "def string_to_tuple(str1):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/40",
     "reference": "from collections import Counter\nfrom itertools import chain\ndef freq_element(nums):\n  result = Counter(chain.from_iterable(nums))\n  return result\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/40#m1",
+        "bug_type": "logic",
+        "code": "def freq_element(nums):\n    return {k: 1 for row in nums for k in row}\n"
+      },
+      {
+        "variant_id": "mbpp/40#m2",
+        "bug_type": "edge_case",
+        "code": "from collections import Counter\nfrom itertools import chain\ndef freq_element(nums):\n  if not nums:\n      return None\n  result = Counter(chain.from_iterable(nums))\n  return result\n"
+      },
+      {
+        "variant_id": "mbpp/40#m3",
+        "bug_type": "runtime",
+        "code": "def freq_element(nums):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/40#m4",
+        "bug_type": "syntax",
+        "code": "def freq_element(nums)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/40#m5",
+        "bug_type": "timeout",
+        "code": "def freq_element(nums):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/653",
     "reference": "from collections import defaultdict\ndef grouping_dictionary(l):\n    d = defaultdict(list)\n    for k, v in l:\n        d[k].append(v)\n    return d\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/653#m1",
+        "bug_type": "logic",
+        "code": "def grouping_dictionary(l):\n    return dict(l)\n"
+      },
+      {
+        "variant_id": "mbpp/653#m2",
+        "bug_type": "edge_case",
+        "code": "from collections import defaultdict\ndef grouping_dictionary(l):\n    if not l:\n        return []\n    d = defaultdict(list)\n    for k, v in l:\n        d[k].append(v)\n    return d\n"
+      },
+      {
+        "variant_id": "mbpp/653#m3",
+        "bug_type": "runtime",
+        "code": "def grouping_dictionary(l):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/653#m4",
+        "bug_type": "syntax",
+        "code": "def grouping_dictionary(l)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/653#m5",
+        "bug_type": "timeout",
+        "code": "def grouping_dictionary(l):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/886",
     "reference": "def sum_num(numbers):\n    total = 0\n    for x in numbers:\n        total += x\n    return total/len(numbers)\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/886#m1",
+        "bug_type": "logic",
+        "code": "def sum_num(numbers):\n    return sum(numbers)\n"
+      },
+      {
+        "variant_id": "mbpp/886#m2",
+        "bug_type": "edge_case",
+        "code": "def sum_num(numbers):\n    if len(numbers) == 1:\n        return 0\n    total = 0\n    for x in numbers:\n        total += x\n    return total/len(numbers)\n"
+      },
+      {
+        "variant_id": "mbpp/886#m3",
+        "bug_type": "runtime",
+        "code": "def sum_num(numbers):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/886#m4",
+        "bug_type": "syntax",
+        "code": "def sum_num(numbers)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/886#m5",
+        "bug_type": "timeout",
+        "code": "def sum_num(numbers):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/870",
     "reference": "def sum_positivenum(nums):\n  sum_positivenum = list(filter(lambda nums:nums>0,nums))\n  return sum(sum_positivenum)\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/870#m1",
+        "bug_type": "logic",
+        "code": "def sum_positivenum(nums):\n    return sum(nums)\n"
+      },
+      {
+        "variant_id": "mbpp/870#m2",
+        "bug_type": "edge_case",
+        "code": "def sum_positivenum(nums):\n  if not nums:\n      return None\n  sum_positivenum = list(filter(lambda nums:nums>0,nums))\n  return sum(sum_positivenum)\n"
+      },
+      {
+        "variant_id": "mbpp/870#m3",
+        "bug_type": "runtime",
+        "code": "def sum_positivenum(nums):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/870#m4",
+        "bug_type": "syntax",
+        "code": "def sum_positivenum(nums)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/870#m5",
+        "bug_type": "timeout",
+        "code": "def sum_positivenum(nums):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/915",
     "reference": "def rearrange_numbs(array_nums):\n  result = sorted(array_nums, key = lambda i: 0 if i == 0 else -1 / i)\n  return result\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/915#m1",
+        "bug_type": "logic",
+        "code": "def rearrange_numbs(array_nums):\n    return sorted(array_nums)\n"
+      },
+      {
+        "variant_id": "mbpp/915#m2",
+        "bug_type": "edge_case",
+        "code": "def rearrange_numbs(array_nums):\n  if not array_nums:\n      return None\n  result = sorted(array_nums, key = lambda i: 0 if i == 0 else -1 / i)\n  return result\n"
+      },
+      {
+        "variant_id": "mbpp/915#m3",
+        "bug_type": "runtime",
+        "code": "def rearrange_numbs(array_nums):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/915#m4",
+        "bug_type": "syntax",
+        "code": "def rearrange_numbs(array_nums)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/915#m5",
+        "bug_type": "timeout",
+        "code": "def rearrange_numbs(array_nums):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/248",
     "reference": "def harmonic_sum(n):\n  if n < 2:\n    return 1\n  else:\n    return 1 / n + (harmonic_sum(n - 1))\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/248#m1",
+        "bug_type": "logic",
+        "code": "def harmonic_sum(n):\n    return sum(1 / i for i in range(1, n))\n"
+      },
+      {
+        "variant_id": "mbpp/248#m2",
+        "bug_type": "edge_case",
+        "code": "def harmonic_sum(n):\n  if n == 0:\n      return 0\n  if n < 2:\n    return 1\n  else:\n    return 1 / n + (harmonic_sum(n - 1))\n"
+      },
+      {
+        "variant_id": "mbpp/248#m3",
+        "bug_type": "runtime",
+        "code": "def harmonic_sum(n):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/248#m4",
+        "bug_type": "syntax",
+        "code": "def harmonic_sum(n)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/248#m5",
+        "bug_type": "timeout",
+        "code": "def harmonic_sum(n):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/777",
     "reference": "def find_Sum(arr,n):\n    arr.sort()\n    sum = arr[0]\n    for i in range(0,n-1):\n        if (arr[i] != arr[i+1]):\n            sum = sum + arr[i+1]\n    return sum\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/777#m1",
+        "bug_type": "logic",
+        "code": "def find_Sum(arr,n):\n    return sum(arr)\n"
+      },
+      {
+        "variant_id": "mbpp/777#m2",
+        "bug_type": "edge_case",
+        "code": "def find_Sum(arr,n):\n    if n == 1:\n        return 0\n    arr.sort()\n    sum = arr[0]\n    for i in range(0,n-1):\n        if (arr[i] != arr[i+1]):\n            sum = sum + arr[i+1]\n    return sum\n"
+      },
+      {
+        "variant_id": "mbpp/777#m3",
+        "bug_type": "runtime",
+        "code": "def find_Sum(arr,n):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/777#m4",
+        "bug_type": "syntax",
+        "code": "def find_Sum(arr,n)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/777#m5",
+        "bug_type": "timeout",
+        "code": "def find_Sum(arr,n):\n    while True:\n        pass\n"
+      }
+    ]
   },
   {
     "task_id": "mbpp/17",
     "reference": "def square_perimeter(a):\n  perimeter=4*a\n  return perimeter\n",
-    "mutants": []
+    "mutants": [
+      {
+        "variant_id": "mbpp/17#m1",
+        "bug_type": "logic",
+        "code": "def square_perimeter(a):\n    return a * a\n"
+      },
+      {
+        "variant_id": "mbpp/17#m2",
+        "bug_type": "edge_case",
+        "code": "def square_perimeter(a):\n  if a == 0:\n      return None\n  perimeter=4*a\n  return perimeter\n"
+      },
+      {
+        "variant_id": "mbpp/17#m3",
+        "bug_type": "runtime",
+        "code": "def square_perimeter(a):\n    return 1 / 0\n"
+      },
+      {
+        "variant_id": "mbpp/17#m4",
+        "bug_type": "syntax",
+        "code": "def square_perimeter(a)\n    pass\n"
+      },
+      {
+        "variant_id": "mbpp/17#m5",
+        "bug_type": "timeout",
+        "code": "def square_perimeter(a):\n    while True:\n        pass\n"
+      }
+    ]
   }
 ]

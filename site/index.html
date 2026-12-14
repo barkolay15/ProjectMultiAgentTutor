@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff5d5">
+  <meta name="description" content="42 задачи по Python. Пиши и проверяй код в браузере, открывай подсказки и сохраняй решения.">
+  <title>Питончик · Задачи по Python</title>
+  <link rel="preload" href="/valley.png" as="image">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#home"><span id="mascot"></span>Питончик</a>
+      <nav aria-label="Навигация">
+        <a href="#tasks" id="catalog-link">Задачи</a>
+        <button data-panel="guide">Шпаргалка</button>
+        <button data-panel="progress">Мой прогресс</button>
+      </nav>
+      <div class="actions">
+        <button id="sound" class="icon-btn"></button>
+        <button id="user" aria-label="Мой профиль" data-panel="profile"></button>
+        <button id="menu" class="icon-btn" data-panel="menu" aria-label="Меню"></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div id="home">
+      <section id="hero">
+        <div class="art" aria-hidden="true"></div>
+        <div class="wrap intro">
+          <h1>Пиши код<br>на <span>Python</span></h1>
+          <p>Решай задачи прямо в браузере.<br>Если застрянешь, загляни в подсказки.</p>
+          <div class="hero-buttons">
+            <button id="start" class="solid"></button>
+            <button id="random" class="solid secondary">Случайная задача</button>
+          </div>
+        </div>
+      </section>
+      <section class="wrap catalog" id="tasks" aria-label="Каталог задач">
+        <div class="catalog-head">
+          <h2>Задачи <span id="count" aria-live="polite"></span></h2>
+          <div class="tools">
+            <label id="searchbar"><input id="query" type="search" placeholder="Поиск задач" aria-label="Поиск задач"><kbd>/</kbd></label>
+            <label class="picker">
+              <select id="difficulty" aria-label="Сложность">
+                <option value="">Сложность</option>
+                <option>Легко</option><option>Средне</option><option>Сложно</option>
+              </select>
+            </label>
+            <button id="saved" class="outline" aria-pressed="false" aria-label="Только закладки" title="Только закладки"></button>
+          </div>
+        </div>
+        <div id="topics" aria-label="Темы"></div>
+        <div id="task-list"></div>
+        <button id="more" class="outline">Показать ещё</button>
+      </section>
+    </div>
+    <section id="solve" class="wrap" hidden></section>
+  </main>
+  <footer><div class="wrap bottom">
+    <span>Питончик</span>
+    <button data-panel="about">О тренажёре</button>
+    <a href="#home" id="up">Наверх</a>
+  </div></footer>
+  <dialog aria-labelledby="modal-heading">
+    <div class="modal-head"><h2 id="modal-heading"></h2><button class="icon-btn" id="close" aria-label="Закрыть"></button></div>
+    <div id="modal-content"></div>
+  </dialog>
+</body>
+</html>
