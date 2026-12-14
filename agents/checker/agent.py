@@ -106,9 +106,12 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
                     continue
                 # Аргументы берём из запроса, а не из ответа модели:
                 # модель решает КОГДА вызвать, но не подменяет код студента.
-                result = run_tests.invoke({"task_id": request.task_id,
-                                           "student_code": request.student_code})
-                verdict = CheckVerdict.model_validate_json(result)
+                if verdict is None:
+                    result = run_tests.invoke({"task_id": request.task_id,
+                                               "student_code": request.student_code})
+                    verdict = CheckVerdict.model_validate_json(result)
+                else:
+                    result = verdict.model_dump_json()
                 messages.append(ToolMessage(content=result, tool_call_id=call["id"]))
             if verdict is not None and verdict.passed:
                 return verdict, None        # тесты зелёные, разбирать нечего

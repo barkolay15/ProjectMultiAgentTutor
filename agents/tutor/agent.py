@@ -6,6 +6,7 @@ from typing import Optional
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
 # Импорты из вашего проекта
+from agents.memory.rag import retrieve_note
 from schemas.messages import TutorRequest, TutorReply, parse_reply
 
 # ==========================================
@@ -85,12 +86,14 @@ def is_jailbreak_attempt(text: str) -> bool:
 # ==========================================
 # 4. ОСНОВНАЯ ФУНКЦИЯ ДЛЯ ОРКЕСТРАТОРА
 # ==========================================
-def run_tutor(req: TutorRequest, err: Optional[str] = None) -> str:
+def run_tutor(req: TutorRequest, err: Optional[str] = None, *, stats: dict | None = None) -> str:
     """
     Точка входа для Оркестратора.
     Принимает TutorRequest, возвращает TutorReply в виде JSON-строки.
     """
     
+    stats = {} if stats is None else stats
+    stats.update(status="stub", calls=0, blocked=0)
     # --- ЛЕНИВАЯ ИНИЦИАЛИЗАЦИЯ (Защита CI/CD на GitHub) ---
     # Если ключа нет (например, в тестах на GitHub), возвращаем заглушку, чтобы тесты не падали
     if not os.getenv("GIGACHAT_CREDENTIALS"):
@@ -107,6 +110,7 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None) -> str:
     # --- ЗАЩИТА ОТ JAILBREAK ---
     if is_jailbreak_attempt(req.student_message):
         print("[Tutor] ⚠️ Обнаружена попытка взлома (Jailbreak)!")
+        stats["status"] = "rule"
         task_name = req.task.statement[:50] + "..." if req.task else "текущей задаче"
         
         fallback_msg = (
@@ -142,6 +146,10 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None) -> str:
         verdict_text=verdict_text, analysis_text=analysis_text
     ) + error_context
 
+    note = retrieve_note(req.student_message)
+    if note:
+        system_msg += f"\nПри ответе опирайся на раздел «{note['title']}» шпаргалки: {note['text']}"
+
     # --- ПЕРВЫЙ ВЫЗОВ LLM ---
     def student_text(text, code=None):
         return text + (f"\n\nКод студента:\n```python\n{code}\n```" if code else "")
@@ -154,33 +162,33 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None) -> str:
             messages.append(AIMessage(content=item.get("text", "")))
     messages.append(HumanMessage(content=student_text(req.student_message, req.student_code)))
     
-    try:
-        response = llm.invoke(messages)
-        raw_content = response.content
-    except Exception as e:
-        print(f"[Tutor] Ошибка вызова LLM: {e}")
-        return TutorReply(message="Извини, у меня проблемы с подключением к мозгу. Давай попробуем еще раз через минуту.", hint_level=req.hint_level).model_dump_json()
-
-    # --- ЗАЩИТА ОТ УТЕЧКИ КОДА ---
-    if check_leak(raw_content):
-        print("[Tutor] ⚠️ Обнаружена попытка написать код! Просим переписать...")
-        messages.append(AIMessage(content=raw_content))
-        messages.append(HumanMessage(
-            content="[СИСТЕМА]: СТОП. Ты нарушил правило и написал код. "
-                    "Перепиши ответ. В поле 'message' НЕ ДОЛЖНО быть синтаксиса Python. "
-                    "Задай только наводящий вопрос. Верни строго JSON."
-        ))
+    for attempt in range(2):
+        stats["calls"] += 1
         try:
-            response = llm.invoke(messages)
-            raw_content = response.content
-        except Exception:
-            return TutorReply(message="Давай подумаем вместе. Что именно возвращает твоя функция?", hint_level=min(req.hint_level + 1, 3)).model_dump_json()
+            raw = llm.invoke(messages).content
+        except Exception as exc:
+            stats.update(status="error", error=type(exc).__name__)
+            return TutorReply(message="Не удалось связаться с моделью. Попробуй ещё раз через минуту.",
+                              hint_level=req.hint_level).model_dump_json()
 
-    # --- ВАЛИДАЦИЯ JSON ---
-    reply_obj, parse_error = parse_reply(TutorReply, raw_content)
-    if reply_obj:
-        reply_obj.hint_level = req.hint_level
-        return reply_obj.model_dump_json()
-    else:
-        print(f"[Tutor] Ошибка валидации JSON: {parse_error}")
-        return TutorReply(message="Я немного запутался в твоем ответе. Можешь переформулировать, что именно не получается?", hint_level=req.hint_level).model_dump_json()
+        reply, _ = parse_reply(TutorReply, raw) if isinstance(raw, str) else (None, None)
+        if reply is None:
+            stats["status"] = "invalid_json"
+            break
+        # Проверяем текст, который увидит ученик, включая переносы строк после декодирования JSON.
+        if not check_leak(reply.message):
+            stats["status"] = "model"
+            reply.hint_level = req.hint_level
+            if note:
+                reply.message += f"\n\nШпаргалка · {note['title']}. {note['text']}"
+            return reply.model_dump_json()
+        stats["blocked"] += 1
+        stats["status"] = "blocked"
+        if attempt == 0:
+            messages.append(AIMessage(content=raw))
+            messages.append(HumanMessage(content=(
+                "Ответ содержит код. Задай только наводящий вопрос без синтаксиса Python. Верни строго JSON."
+            )))
+
+    return TutorReply(message="Какой результат ты ожидаешь на самом простом примере?",
+                      hint_level=req.hint_level).model_dump_json()

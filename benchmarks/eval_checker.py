@@ -20,6 +20,9 @@ benchmarks/datasets. Результат: таблица в консоли и ф�
 syntax, runtime, timeout, а logic от edge_case отличить нельзя.
 """
 import argparse
+import hashlib
+import math
+import os
 import json
 import time
 from collections import Counter, defaultdict
@@ -146,6 +149,7 @@ def summarize(rows: list[dict]) -> dict:
         "no_code_first": _rate([r.get("no_code_first_try") for r in ok_rows]),
         "analysis_ok": _rate([r.get("analysis_ok") for r in ok_rows]),
         "tool_called": _rate([r.get("tool_called_by_model") for r in ok_rows]),
+        "latency_s_p95": sorted(lat)[math.ceil(.95 * len(lat)) - 1] if lat else None,
         "latency_s_mean": round(sum(lat) / len(lat), 2) if lat else None,
         "llm_calls_mean": round(sum(calls) / len(calls), 2) if calls else None,
         "confusion": {e: dict(c) for e, c in confusion.items()},
@@ -160,7 +164,7 @@ def print_report(summary: dict, mode: str):
     print(f"\n=== Режим: {mode}, промпт {prompt_version_for(mode)}: {summary['n_cases']} мутантов, "
           f"сбоев: {summary['n_errors']} ===")
     for key in ("category_accuracy", "json_valid_first", "no_code_first", "analysis_ok",
-                "tool_called", "latency_s_mean", "llm_calls_mean"):
+                "tool_called", "latency_s_mean", "latency_s_p95", "llm_calls_mean"):
         print(f"{key:20} {summary[key]}")
     print("точность по типам:", summary["accuracy_by_type"])
     print("ожидали -> получили:")
@@ -193,6 +197,9 @@ def main():
     RESULTS.mkdir(exist_ok=True)
     out = RESULTS / f"checker_{a.mode}_{datetime.now():%Y%m%d_%H%M%S}.json"
     meta = {"mode": a.mode, "prompt_version": prompt_version_for(a.mode), "model": getattr(llm, "model", None),
+            "runner": os.getenv("CHECKER_RUNNER", "local") if a.mode != "plain_llm" else None,
+            "checker_set_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "tasks_with_cases": len({r["task_id"] for r in rows}),
             "time": datetime.now().isoformat(timespec="seconds")}
     out.write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows},
                               ensure_ascii=False, indent=2), encoding="utf-8")
