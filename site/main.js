@@ -1,4 +1,4 @@
-import {connect, mountTutor, profile} from './tutor.js'
+import {connect, mountTutor, profile, showRecommendation} from './tutor.js'
 import '@fontsource-variable/golos-text'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource/press-start-2p/latin.css'
@@ -165,7 +165,11 @@ if (!state.student) {
   state.student = 'web-' + crypto.randomUUID()
   save()
 }
-connect(state.student, findTask, $('#random').onclick)
+let recommendation
+connect(state.student, findTask, result => {
+  recommendation = result
+  location.hash = 'task/' + result.task_id
+})
 
 function openPanel(type) {
   const titles = { guide:'Шпаргалка', progress:'Мой прогресс', profile:'Мой профиль', menu:'Меню', reset:'Сбросить код?', about:'О тренажёре' }
@@ -333,6 +337,11 @@ async function openTask(task) {
         <div class="problem-meta">${sprite(topicIcons[task.topic])} ${task.topic} ${levelLabel(task)} ${bookmark(task)}</div>
         <h1>${task.title}</h1>
         <div id="task-state">${isSolved(task) ? icon(CircleCheck,18) + 'Решено' : ''}</div>
+        <aside id="recommendation" aria-label="Почему эта задача" hidden>
+          <strong>Почему эта задача</strong>
+          <p class="recommendation-reason"></p>
+          <small class="recommendation-errors" hidden></small>
+        </aside>
         <p>${escapeHTML(task.text).replace(name, `<code>${name}</code>`)}</p>
         <h3>Пример</h3>
         <pre class="example">${escapeHTML(call)}<br><span>→</span> ${escapeHTML(expected)}</pre>
@@ -353,6 +362,8 @@ async function openTask(task) {
         <div id="output" aria-live="polite"></div>
       </div>
     </div>`
+  showRecommendation($('#recommendation'), task, recommendation)
+  recommendation = undefined
   let hint = 0
   $('#hint').onclick = () => {
     $('#hints').insertAdjacentHTML('beforeend', `<p>${escapeHTML(task.hints[hint++])}</p>`)

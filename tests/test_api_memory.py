@@ -194,3 +194,48 @@ def test_full_reset_waits_for_turn_and_removes_its_learning_event(client, monkey
 ])
 def test_student_id_validation_is_consistent(client, method, path):
     assert client.request(method, path).status_code == 422
+
+
+def test_recommend_explains_weak_topic_and_uses_saved_and_session_progress(client, monkeypatch):
+    from schemas.messages import Task
+
+    tasks = [
+        Task(task_id="lists/1", statement="A", topic="списки", level="beginner"),
+        Task(task_id="lists/2", statement="B", topic="списки", level="beginner"),
+        Task(task_id="lists/3", statement="C", topic="списки", level="beginner"),
+        Task(task_id="strings/1", statement="D", topic="строки", level="beginner"),
+    ]
+    monkeypatch.setattr(routes.bank, "all_tasks", lambda: tasks)
+    monkeypatch.setattr(routes, "_real_checker", False)
+    update_student_state(MemoryEvent(student_id="recommend", topic="списки", result="pass", task_id="lists/1"))
+    for topic in ["списки", "списки", "циклы", "циклы"]:
+        update_student_state(MemoryEvent(student_id="recommend", topic=topic, result="fail",
+                                         error_type="AssertionError"))
+    routes._sessions["recommend"] = {**routes._new_session(), "solved": ["lists/2"]}
+
+    response = client.post("/recommend/recommend")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["task_id"] == "lists/3"
+    assert "«списки»" in data["reason"] and "Сложность совпадает" in data["reason"]
+    assert data["typical_errors"] == ["AssertionError"]
+    assert routes._sessions["recommend"]["task"] is None
+
+
+def test_recommend_explains_fallback_and_repetition(client, monkeypatch):
+    from schemas.messages import Task
+
+    task = Task(task_id="strings/1", statement="A", topic="строки", level="beginner")
+    monkeypatch.setattr(routes.bank, "all_tasks", lambda: [task])
+    monkeypatch.setattr(routes, "_real_checker", False)
+    fresh = client.post("/recommend/new-student").json()
+    assert "пока нет тем для повторения" in fresh["reason"]
+    assert fresh["typical_errors"] == []
+
+    update_student_state(MemoryEvent(student_id="repeat", topic="строки", result="pass", task_id=task.task_id))
+    update_student_state(MemoryEvent(student_id="repeat", topic="числа", result="fail", error_type="TypeError"))
+    data = client.post("/recommend/repeat").json()
+    assert data["task_id"] == task.task_id
+    assert "нет подходящей по слабым темам" in data["reason"]
+    assert "Все задачи из банка уже решены" in data["reason"]
+    assert data["typical_errors"] == ["TypeError"]

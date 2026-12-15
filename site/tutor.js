@@ -11,26 +11,48 @@ async function request(path, data) {
 
 const status = request('/info').catch(() => null)
 let selected
-export async function connect(student, find, random) {
+export async function connect(student, find, openRecommendation) {
   const info = await status
   if (info?.checker !== 'real' || info.tutor !== 'llm') return
   const btn = document.querySelector('#random')
+  const feedback = document.querySelector('#recommend-feedback')
   btn.textContent = 'Подбери мне задачу'
   btn.onclick = async () => {
     btn.disabled = true
     btn.textContent = 'Подбираю…'
+    feedback.textContent = ''
+    const origin = location.hash
     try {
-      const t = await request('/recommend/' + student, {})
-      if (!find(t.task_id)) throw new Error()
-      location.hash = 'task/' + t.task_id
+      const recommendation = await request('/recommend/' + student, {})
+      if (!find(recommendation.task_id)) throw new Error('Нет задачи в каталоге')
+      if (location.hash === origin) openRecommendation(recommendation)
     } catch {
-      btn.textContent = 'Случайная задача'
-      btn.onclick = random
+      feedback.textContent = 'Не удалось подобрать задачу. Попробуй ещё раз или выбери её в каталоге.'
     } finally {
-      if (btn.disabled && btn.onclick !== random) btn.textContent = 'Подбери мне задачу'
+      btn.textContent = 'Подбери мне задачу'
       btn.disabled = false
     }
   }
+}
+
+export function showRecommendation(root, task, recommendation) {
+  if (!recommendation || recommendation.task_id !== task.id || !recommendation.reason) return
+  root.querySelector('.recommendation-reason').textContent = recommendation.reason
+  const names = {
+    AssertionError: 'ответ расходится с ожидаемым',
+    SyntaxError: 'ошибка синтаксиса',
+    IndentationError: 'ошибка отступов',
+    NameError: 'неизвестное имя',
+    TypeError: 'операция с неподходящим типом',
+    Timeout: 'код выполняется слишком долго',
+  }
+  const errors = Array.isArray(recommendation.typical_errors) ? recommendation.typical_errors : []
+  if (errors.length) {
+    const details = root.querySelector('.recommendation-errors')
+    details.textContent = 'Частые ошибки в профиле — ' + errors.map(error => names[error] || error).join(', ')
+    details.hidden = false
+  }
+  root.hidden = false
 }
 
 export async function profile(student, target) {
