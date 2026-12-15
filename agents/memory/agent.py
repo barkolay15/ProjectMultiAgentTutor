@@ -103,7 +103,6 @@ def get_profile(student_id: str, err: str | None = None) -> StudentProfile:
     """Выжимка профиля для тьютора и постановщика.
 
     weak_topics: темы, где ошибок больше, чем успехов; самая слабая первая
-    (оркестратор берёт weak_topics[0] как тему следующей задачи).
     """
     counters: dict[str, Counter] = {"pass": Counter(), "fail": Counter(), "error": Counter()}
     with closing(_connect()) as conn:
