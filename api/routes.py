@@ -59,13 +59,19 @@ def _new_session() -> dict:
     return {"task": None, "hint_level": 1, "history": [], "solved": []}
 
 
-def _bank_next_task(req, err):
-    """Следующая нерешённая задача из банка (настоящий проверяющий знает только задачи банка)."""
-    tasks = bank.all_tasks()
+def _session_solved(student_id):
     with _state_lock:
-        solved = set(_sessions.get(req.student_id, {}).get("solved", []))
+        return set(_sessions.get(student_id, {}).get("solved", []))
+
+
+def _select_bank_task(req, tasks, solved):
     llm = get_llm() if _real_checker and os.getenv("USE_LLM_SELECTOR") == "1" else None
     return propose_task(tasks, req, solved, llm)
+
+
+def _bank_next_task(req, err):
+    """Следующая нерешённая задача из банка."""
+    return _select_bank_task(req, bank.all_tasks(), _session_solved(req.student_id))
 
 
 if _real_checker and bank.all_tasks():
@@ -253,9 +259,37 @@ def profile(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_
 @router.post("/recommend/{student_id}")
 def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_ID_PATTERN)):
     student = profile(student_id)
-    req = TaskRequest(student_id=student_id, topic=next(iter(student.weak_topics), "основы"),
-                      level=student.level, solved_task_ids=student.solved_task_ids)
-    return _bank_next_task(req, None)
+    tasks = bank.all_tasks()
+    if not tasks:
+        raise HTTPException(status_code=503, detail="Банк задач пока недоступен.")
+
+    solved = set(student.solved_task_ids) | _session_solved(student_id)
+    available = [task for task in tasks if task.task_id not in solved]
+    available_topics = {task.topic for task in available or tasks}
+    topic = next((topic for topic in student.weak_topics if topic in available_topics), "основы")
+    req = TaskRequest(student_id=student_id, topic=topic, level=student.level,
+                      solved_task_ids=sorted(solved))
+    task = _select_bank_task(req, tasks, solved)
+
+    if task.topic in student.weak_topics:
+        reason = f"По теме «{task.topic}» в профиле больше ошибок, чем успешных решений."
+    elif student.weak_topics:
+        reason = f"Среди доступных задач нет подходящей по слабым темам. Следующая тема — «{task.topic}»."
+    else:
+        reason = f"В профиле пока нет тем для повторения. Следующая тема — «{task.topic}»."
+
+    if not available:
+        reason += " Все задачи из банка уже решены. Эту можно пройти ещё раз."
+    levels = {"beginner": "начальный", "intermediate": "средний", "advanced": "продвинутый"}
+    if task.level == student.level:
+        reason += f" Сложность совпадает с текущим уровнем («{levels[student.level]}»)."
+    elif task.level:
+        reason += (f" Уровень в профиле — {levels[student.level]}. "
+                   f"Ближайшая доступная сложность по выбранной теме — {levels[task.level]}.")
+    else:
+        reason += " Для этой задачи сложность не размечена."
+
+    return {**task.model_dump(), "reason": reason, "typical_errors": student.typical_errors}
 
 
 @router.get("/session/{student_id}")

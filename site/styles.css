@@ -374,3 +374,14 @@ h3 { font-size: 20px; letter-spacing: -.03em }
 .dialogue p { margin:10px 0 0; padding:10px 14px; font-size:15px; border-radius:12px; white-space:pre-wrap; overflow-wrap:anywhere; background:#e9f4dc }
 .dialogue .student { margin-left:12%; background:var(--cream) }
 .dialogue .result { background:none; padding:4px 0; font: bold 13px var(--mono) }
+
+#recommendation {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--green);
+  border-radius: 0 10px 10px 0;
+  background: #e9f4dc;
+}
+#recommendation p { margin: 4px 0 0; font-size: 15px; letter-spacing: normal }
+#recommendation small { display: block; margin-top: 6px; color: var(--muted) }
+#recommend-feedback:empty { display: none }
