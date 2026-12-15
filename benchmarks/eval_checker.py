@@ -3,6 +3,7 @@
 Запуск из корня проекта:
     python3 -m benchmarks.eval_checker                     # настоящая модель GigaChat (нужен ключ в .env)
     python3 -m benchmarks.eval_checker --mode baseline     # без LLM: тип ошибки по правилам из вердикта
+    python3 -m benchmarks.eval_checker --mode rules        # правило с анализом граничных входов
     python3 -m benchmarks.eval_checker --mode plain_llm    # «голая» модель: один запрос, без запуска тестов и без проверок
     python3 -m benchmarks.eval_checker --limit 10 --pause 1.0
 
@@ -30,6 +31,7 @@ from datetime import datetime
 from pathlib import Path
 
 from agents.checker.prompts import PROMPT_VERSION
+from agents.checker.boundaries import boundary_failure
 from agents.checker.agent import analyze, looks_like_solution
 from agents.checker.sandbox import DATASETS, check, load_tasks
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -94,9 +96,12 @@ def evaluate(items: list[dict], tasks: dict, mode: str = "llm", llm=None,
         req = CheckRequest(task_id=tid, student_code=m["code"])
         t0 = time.time()
         try:
-            if mode == "baseline":
+            if mode in ("baseline", "rules"):
                 verdict = check(req, tasks)
-                row.update(predicted=baseline_category(verdict), llm_calls=0, tool_called_by_model=None,
+                category = baseline_category(verdict)
+                if mode == "rules" and boundary_failure(verdict):
+                    category = "edge_case"
+                row.update(predicted=category, llm_calls=0, tool_called_by_model=None,
                            json_valid_first_try=None, no_code_first_try=None, analysis_ok=None)
             elif mode == "plain_llm":
                 analysis, stats = plain_analyze(req, llm, tasks[tid])
@@ -121,7 +126,7 @@ def evaluate(items: list[dict], tasks: dict, mode: str = "llm", llm=None,
         rows.append(row)
         log(f"[{i}/{len(cases)}] {row['variant_id']}: ждали {row['expected']}, "
             f"получили {row['predicted']}{' (ОШИБКА: ' + row['error'] + ')' if row['error'] else ''}")
-        if pause and mode != "baseline":
+        if pause and mode in ("llm", "plain_llm"):
             time.sleep(pause)
     return rows
 
@@ -138,12 +143,18 @@ def summarize(rows: list[dict]) -> dict:
     for r in ok_rows:
         per_type[r["expected"]].append(r["predicted"] == r["expected"])
         confusion[r["expected"]][r["predicted"] or "нет разбора"] += 1
+    analyzed = [r for r in ok_rows if r.get("model_category")]
     lat = [r["latency_s"] for r in ok_rows]
     calls = [r["llm_calls"] for r in ok_rows if r.get("llm_calls") is not None]
     return {
         "n_cases": len(rows),
         "n_errors": len(rows) - len(ok_rows),
         "category_accuracy": _rate([r["predicted"] == r["expected"] for r in ok_rows]),
+        "model_accuracy_before_rules": _rate([
+            r["model_category"] == r["expected"] for r in analyzed
+        ]),
+        "category_overrides": sum(r["model_category"] != r["predicted"] for r in analyzed)
+                              if analyzed else None,
         "accuracy_by_type": {t: round(sum(v) / len(v), 3) for t, v in per_type.items()},
         "json_valid_first": _rate([r.get("json_valid_first_try") for r in ok_rows]),
         "no_code_first": _rate([r.get("no_code_first_try") for r in ok_rows]),
@@ -175,7 +186,7 @@ def print_report(summary: dict, mode: str):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["llm", "plain_llm", "baseline"], default="llm")
+    ap.add_argument("--mode", choices=["llm", "plain_llm", "baseline", "rules"], default="llm")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--pause", type=float, default=0.3, help="пауза между запросами к модели, с")
     a = ap.parse_args()

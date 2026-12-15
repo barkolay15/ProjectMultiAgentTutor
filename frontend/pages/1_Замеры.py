@@ -14,7 +14,7 @@ import streamlit as st
 RESULTS_DIR = Path(os.getenv("TUTOR_RESULTS_DIR")
                    or Path(__file__).resolve().parents[2] / "benchmarks" / "results")
 
-MODE_NAMES = {"baseline": "Правило без модели", "plain_llm": "GigaChat без обвязки", "llm": "GigaChat + тесты и проверки"}
+MODE_NAMES = {"rules": "Правила с анализом входа", "baseline": "Правило без модели", "plain_llm": "GigaChat без обвязки", "llm": "GigaChat + тесты и проверки"}
 TYPE_ORDER = ["syntax", "logic", "edge_case", "runtime", "timeout", "other"]
 TYPE_NAMES = {
     "syntax": "синтаксис", "logic": "логика", "edge_case": "граничный случай",
@@ -25,10 +25,13 @@ METRICS = [
     ("n_cases", "Всего мутантов", False),
     ("n_errors", "Сбоев прогона", False),
     ("category_accuracy", "Точность по типам ошибок", True),
+    ("model_accuracy_before_rules", "Точность до коррекции среди принятых разборов", True),
+    ("category_overrides", "Скорректировано категорий", False),
     ("json_valid_first", "Валидный JSON с первой попытки", True),
     ("no_code_first", "Без кода в ответе с первой попытки", True),
     ("analysis_ok", "Разбор ошибки прошёл проверку", True),
     ("tool_called", "Модель сама запустила тесты", True),
+    ("latency_s_p95", "95-й процентиль времени, с", False),
     ("latency_s_mean", "Время на один мутант, с", False),
     ("llm_calls_mean", "Вызовов модели на один мутант", False),
 ]
@@ -63,28 +66,32 @@ def run_label(run: dict) -> str:
 def fmt(value, percent: bool) -> str:
     if not isinstance(value, (int, float)):
         return "—"
-    return f"{value * 100:.0f}%" if percent else f"{value:g}"
+    return f"{value * 100:.1f}%" if percent else f"{value:g}"
 
 
-def comparison_table(base: dict | None, llm: dict | None, plain: dict | None = None) -> pd.DataFrame:
+def comparison_table(base: dict | None, llm: dict | None, plain: dict | None = None,
+                     rules: dict | None = None) -> pd.DataFrame:
     rows = []
     for key, title, percent in METRICS:
         row = {"Показатель": title,
                MODE_NAMES["baseline"]: fmt(base["summary"].get(key), percent) if base else "—"}
+        if rules:
+            row[MODE_NAMES["rules"]] = fmt(rules["summary"].get(key), percent)
         row[MODE_NAMES["plain_llm"]] = fmt(plain["summary"].get(key), percent) if plain else "—"
         row[MODE_NAMES["llm"]] = fmt(llm["summary"].get(key), percent) if llm else "—"
         rows.append(row)
     return pd.DataFrame(rows)
 
 
-def accuracy_by_type(base: dict | None, llm: dict | None, plain: dict | None = None) -> pd.DataFrame:
+def accuracy_by_type(base: dict | None, llm: dict | None, plain: dict | None = None,
+                     rules: dict | None = None) -> pd.DataFrame:
     """Строки: типы ошибок, которые есть хотя бы в одном прогоне. Значения в процентах."""
     data = {}
-    for mode, run in (("baseline", base), ("plain_llm", plain), ("llm", llm)):
+    for mode, run in (("baseline", base), ("rules", rules), ("plain_llm", plain), ("llm", llm)):
         if run:
             data[MODE_NAMES[mode]] = run["summary"].get("accuracy_by_type", {})
     types = [t for t in TYPE_ORDER if any(t in d for d in data.values())]
-    return pd.DataFrame({name: [round(d[t] * 100) if t in d else None for t in types]
+    return pd.DataFrame({name: [round(d[t] * 100, 1) if t in d else None for t in types]
                          for name, d in data.items()},
                         index=[TYPE_NAMES[t] for t in types])
 
@@ -123,6 +130,7 @@ def main() -> None:
     if not runs:
         st.warning("Результатов пока нет. Запустите замер из корня репозитория и обновите страницу:")
         st.code("python3 -m benchmarks.eval_checker --mode baseline\n"
+                "python3 -m benchmarks.eval_checker --mode rules\n"
                 "python3 -m benchmarks.eval_checker --mode plain_llm --pause 2\n"
                 "python3 -m benchmarks.eval_checker --mode llm --pause 2", language="bash")
         return
@@ -130,16 +138,18 @@ def main() -> None:
     c1, c2, c3 = st.columns(3)
     with c1:
         base = pick(runs, "baseline", "Прогон без модели")
+        rules = pick(runs, "rules", "Прогон с анализом входа") if any(
+            r["meta"]["mode"] == "rules" for r in runs) else None
     with c2:
         plain = pick(runs, "plain_llm", "Прогон GigaChat без обвязки")
     with c3:
         llm = pick(runs, "llm", "Прогон GigaChat с проверяющим")
 
     st.subheader("Сравнение")
-    st.dataframe(comparison_table(base, llm, plain), hide_index=True)
+    st.dataframe(comparison_table(base, llm, plain, rules), hide_index=True)
     st.caption("Точность рассчитана по случаям без сбоев; сбои указаны отдельно.")
 
-    selected = [r for r in (base, plain, llm) if r]
+    selected = [r for r in (base, rules, plain, llm) if r]
     n_values = [r["summary"]["n_cases"] for r in selected
                 if type(r["summary"].get("n_cases")) is int]
     case_sets = [r["cases"] for r in selected if r.get("cases")]
@@ -158,7 +168,7 @@ def main() -> None:
         else:
             st.info("В выбранном прогоне нет случаев без сбоев для расчёта точности.")
 
-    by_type = accuracy_by_type(base, llm, plain)
+    by_type = accuracy_by_type(base, llm, plain, rules)
     if not by_type.empty:
         st.subheader("Точность по типам ошибок, %")
         try:

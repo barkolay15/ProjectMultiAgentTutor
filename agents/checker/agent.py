@@ -18,6 +18,7 @@ import re
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
+from agents.checker.boundaries import boundary_failure
 from agents.checker.sandbox import check
 from agents.checker.prompts import CHECKER_SYSTEM_PROMPT
 from schemas.messages import CheckRequest, CheckVerdict, ErrorAnalysis, parse_reply
@@ -133,6 +134,10 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
             st["json_valid_first_try"] = analysis is not None
             st["no_code_first_try"] = err is None
         if err is None:
+            st["model_category"] = analysis.category
+            st["boundary_failure"] = boundary_failure(verdict)
+            if analysis.category == "logic" and st["boundary_failure"]:
+                analysis = analysis.model_copy(update={"category": "edge_case"})
             return verdict, analysis
         if retries >= MAX_RETRIES:
             break
