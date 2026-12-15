@@ -21,8 +21,9 @@ from core.llm_client import MODEL_NAME
 from core.metrics import summarize
 from core.orchestrator import MAX_STEPS, Agents, call_validated, run_turn, stream_turn
 from core.stubs import stub_agents
-from agents.evaluator.agent import propose_task
-from schemas.messages import StudentProfile, TaskRequest
+from agents.evaluator.agent import select_with_source
+from core.task_selection import profile_request
+from schemas.messages import Recommendation, StudentProfile
 
 STUDENT_ID_PATTERN = r"^[\w.\-]+$"
 
@@ -66,12 +67,12 @@ def _session_solved(student_id):
 
 def _select_bank_task(req, tasks, solved):
     llm = get_llm() if _real_checker and os.getenv("USE_LLM_SELECTOR") == "1" else None
-    return propose_task(tasks, req, solved, llm)
+    return select_with_source(tasks, req, solved, llm)
 
 
 def _bank_next_task(req, err):
     """Следующая нерешённая задача из банка."""
-    return _select_bank_task(req, bank.all_tasks(), _session_solved(req.student_id))
+    return _select_bank_task(req, bank.all_tasks(), _session_solved(req.student_id)).task
 
 
 if _real_checker and bank.all_tasks():
@@ -256,7 +257,7 @@ def profile(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_
             raise HTTPException(status_code=503, detail="Память недоступна. Попробуйте позже.")
 
 
-@router.post("/recommend/{student_id}")
+@router.post("/recommend/{student_id}", response_model=Recommendation)
 def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDENT_ID_PATTERN)):
     student = profile(student_id)
     tasks = bank.all_tasks()
@@ -264,12 +265,8 @@ def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDEN
         raise HTTPException(status_code=503, detail="Банк задач пока недоступен.")
 
     solved = set(student.solved_task_ids) | _session_solved(student_id)
-    available = [task for task in tasks if task.task_id not in solved]
-    available_topics = {task.topic for task in available or tasks}
-    topic = next((topic for topic in student.weak_topics if topic in available_topics), "основы")
-    req = TaskRequest(student_id=student_id, topic=topic, level=student.level,
-                      solved_task_ids=sorted(solved))
-    task = _select_bank_task(req, tasks, solved)
+    req = profile_request(student_id, student)
+    task, source = _select_bank_task(req, tasks, solved)
 
     if task.topic in student.weak_topics:
         reason = f"По теме «{task.topic}» в профиле больше ошибок, чем успешных решений."
@@ -278,7 +275,7 @@ def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDEN
     else:
         reason = f"В профиле пока нет тем для повторения. Следующая тема — «{task.topic}»."
 
-    if not available:
+    if all(t.task_id in solved for t in tasks):
         reason += " Все задачи из банка уже решены. Эту можно пройти ещё раз."
     levels = {"beginner": "начальный", "intermediate": "средний", "advanced": "продвинутый"}
     if task.level == student.level:
@@ -289,7 +286,7 @@ def recommend(student_id: str = Path(min_length=1, max_length=64, pattern=STUDEN
     else:
         reason += " Для этой задачи сложность не размечена."
 
-    return {**task.model_dump(), "reason": reason, "typical_errors": student.typical_errors}
+    return {**task.model_dump(), "source": source, "reason": reason, "typical_errors": student.typical_errors}
 
 
 @router.get("/session/{student_id}")

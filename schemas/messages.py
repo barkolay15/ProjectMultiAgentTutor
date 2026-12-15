@@ -77,6 +77,7 @@ class TaskRequest(BaseModel):
     """Оркестратор -> Постановщик."""
     student_id: str
     topic: str
+    alternative_topics: list[str] = Field(default_factory=list)
     level: Literal["beginner", "intermediate", "advanced"] = "beginner"
     solved_task_ids: list[str] = Field(default_factory=list)
 
@@ -93,6 +94,16 @@ class Task(BaseModel):
     topic: str
     example: TaskExample | None = None
     level: Literal["beginner", "intermediate", "advanced"] | None = None
+
+
+SelectionSource = Literal["rules", "llm", "fallback"]
+
+
+class Recommendation(Task):
+    """Ответ API с фактическим способом выбора задачи."""
+    source: SelectionSource
+    reason: str
+    typical_errors: list[str]
 
 
 # ---------- Тьютор (A) ----------

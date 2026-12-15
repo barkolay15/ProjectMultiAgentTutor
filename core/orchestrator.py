@@ -19,6 +19,7 @@ from typing import Any, Callable
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
+from core.task_selection import DEFAULT_TOPIC, profile_request
 from schemas.messages import (
     CheckRequest,
     CheckVerdict,
@@ -26,7 +27,6 @@ from schemas.messages import (
     MemoryEvent,
     StudentProfile,
     Task,
-    TaskRequest,
     TutorReply,
     TutorRequest,
     parse_reply,
@@ -35,7 +35,6 @@ from schemas.state import SessionState
 
 MAX_STEPS = 12      # защита от зацикливания графа
 MAX_ATTEMPTS = 3    # сколько раз просим агента повторить невалидный ответ
-DEFAULT_TOPIC = "основы"
 FALLBACK_MESSAGE = "Что-то пошло не так на моей стороне. Попробуйте отправить сообщение ещё раз."
 
 AgentFn = Callable[[Any, str | None], Any]
@@ -119,10 +118,7 @@ def build_graph(agents: Agents):
     def pick_task(s: SessionState) -> dict:
         if s.get("task") is not None:
             return {}
-        profile = s["profile"]
-        topic = profile.weak_topics[0] if profile.weak_topics else DEFAULT_TOPIC
-        req = TaskRequest(student_id=s["student_id"], topic=topic, level=profile.level,
-                          solved_task_ids=profile.solved_task_ids)
+        req = profile_request(s["student_id"], s["profile"])
         task, r = call_validated(agents.next_task, req, Task)
         return {"task": task, "retries": retries(s, r)}
 
