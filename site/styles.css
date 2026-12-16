@@ -385,3 +385,7 @@ h3 { font-size: 20px; letter-spacing: -.03em }
 #recommendation p { margin: 4px 0 0; font-size: 15px; letter-spacing: normal }
 #recommendation small { display: block; margin-top: 6px; color: var(--muted) }
 #recommend-feedback:empty { display: none }
+
+#next-recommendation { margin-top: 16px }
+#next-recommendation p { font-size: 14px; color: var(--muted); margin-top: 8px }
+#next-recommendation p:empty { display: none }
