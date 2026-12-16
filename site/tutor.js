@@ -42,15 +42,20 @@ export async function connect(student, find, openRecommendation) {
   bindRecommendation(btn, document.querySelector('#recommend-feedback'), student, find, openRecommendation)
 }
 
+export function enableNextRecommendation(root, student, find, openRecommendation) {
+  if (!root.isConnected || root.dataset.personalized) return
+  root.dataset.personalized = 'true'
+  const btn = root.querySelector('button')
+  btn.textContent = 'Подобрать следующую задачу'
+  bindRecommendation(btn, root.querySelector('[role="status"]'), student, find, openRecommendation)
+  root.hidden = false
+}
+
 export async function restoreNextRecommendation(root, student, taskId, find, openRecommendation) {
-  if (!hasRecommendations(await status) || !root.isConnected) return
-  bindRecommendation(root.querySelector('button'), root.querySelector('[role="status"]'),
-    student, find, openRecommendation)
-  try {
-    const data = await request('/profile/' + student)
-    if (data.solved_task_ids.includes(taskId)) root.hidden = false
-  } catch {
-    // Если профиль недоступен, кнопка появится после успешной серверной проверки.
+  if (!hasRecommendations(await status) || !root.isConnected || root.dataset.personalized) return
+  const data = await request('/profile/' + student).catch(() => null)
+  if (data?.solved_task_ids.includes(taskId)) {
+    enableNextRecommendation(root, student, find, openRecommendation)
   }
 }
 
