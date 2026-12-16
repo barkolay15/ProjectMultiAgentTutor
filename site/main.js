@@ -1,4 +1,4 @@
-import {connect, mountTutor, profile, showRecommendation} from './tutor.js'
+import {connect, mountTutor, profile, restoreNextRecommendation, showRecommendation} from './tutor.js'
 import '@fontsource-variable/golos-text'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource/press-start-2p/latin.css'
@@ -166,10 +166,17 @@ if (!state.student) {
   save()
 }
 let recommendation
-connect(state.student, findTask, result => {
+function openRecommendation(result) {
+  if (active?.id === result.task_id) {
+    const box = $('#recommendation')
+    showRecommendation(box, active, result)
+    box.focus()
+    return
+  }
   recommendation = result
   location.hash = 'task/' + result.task_id
-})
+}
+connect(state.student, findTask, openRecommendation)
 
 function openPanel(type) {
   const titles = { guide:'Шпаргалка', progress:'Мой прогресс', profile:'Мой профиль', menu:'Меню', reset:'Сбросить код?', about:'О тренажёре' }
@@ -337,7 +344,7 @@ async function openTask(task) {
         <div class="problem-meta">${sprite(topicIcons[task.topic])} ${task.topic} ${levelLabel(task)} ${bookmark(task)}</div>
         <h1>${task.title}</h1>
         <div id="task-state">${isSolved(task) ? icon(CircleCheck,18) + 'Решено' : ''}</div>
-        <aside id="recommendation" aria-label="Почему эта задача" hidden>
+        <aside id="recommendation" aria-label="Почему эта задача" tabindex="-1" hidden>
           <strong>Почему эта задача</strong>
           <p class="recommendation-reason"></p>
           <small class="recommendation-errors" hidden></small>
@@ -348,6 +355,10 @@ async function openTask(task) {
         <div id="hints"></div>
         <button id="hint" class="outline">${icon(Lightbulb,19)}Подсказка</button>
         <section id="mentor"></section>
+        <section id="next-recommendation" hidden>
+          <button type="button" class="solid">Подобрать следующую задачу</button>
+          <p role="status"></p>
+        </section>
       </div>
       <div class="coding">
         <div class="editor-frame">
@@ -362,8 +373,12 @@ async function openTask(task) {
         <div id="output" aria-live="polite"></div>
       </div>
     </div>`
-  showRecommendation($('#recommendation'), task, recommendation)
+  const reason = $('#recommendation')
+  showRecommendation(reason, task, recommendation)
+  if (!reason.hidden) reason.focus({preventScroll:true})
   recommendation = undefined
+  const nextRecommendation = $('#next-recommendation')
+  restoreNextRecommendation(nextRecommendation, state.student, task.id, findTask, openRecommendation)
   let hint = 0
   $('#hint').onclick = () => {
     $('#hints').insertAdjacentHTML('beforeend', `<p>${escapeHTML(task.hints[hint++])}</p>`)
@@ -384,7 +399,10 @@ async function openTask(task) {
   $('#run').onclick = checkCode
   mountTutor($('#mentor'), state.student, task, () => editor.state.doc.toString(), () => {
     if (!isSolved(task)) { state.solved.push(task.id); save() }
-    if (active === task) $('#task-state').innerHTML = icon(CircleCheck,18) + 'Решено'
+    if (nextRecommendation.isConnected) {
+      $('#task-state').innerHTML = icon(CircleCheck,18) + 'Решено'
+      nextRecommendation.hidden = false
+    }
   })
 }
 

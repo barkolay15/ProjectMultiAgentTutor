@@ -11,12 +11,12 @@ async function request(path, data) {
 
 const status = request('/info').catch(() => null)
 let selected
-export async function connect(student, find, openRecommendation) {
-  const info = await status
-  if (info?.checker !== 'real' || info.tutor !== 'llm') return
-  const btn = document.querySelector('#random')
-  const feedback = document.querySelector('#recommend-feedback')
-  btn.textContent = 'Подбери мне задачу'
+function hasRecommendations(info) {
+  return info?.checker === 'real' && info.tutor === 'llm'
+}
+
+function bindRecommendation(btn, feedback, student, find, openRecommendation) {
+  const label = btn.textContent
   btn.onclick = async () => {
     btn.disabled = true
     btn.textContent = 'Подбираю…'
@@ -25,13 +25,32 @@ export async function connect(student, find, openRecommendation) {
     try {
       const recommendation = await request('/recommend/' + student, {})
       if (!find(recommendation.task_id)) throw new Error('Нет задачи в каталоге')
-      if (location.hash === origin) openRecommendation(recommendation)
+      if (btn.isConnected && location.hash === origin) openRecommendation(recommendation)
     } catch {
       feedback.textContent = 'Не удалось подобрать задачу. Попробуй ещё раз или выбери её в каталоге.'
     } finally {
-      btn.textContent = 'Подбери мне задачу'
+      btn.textContent = label
       btn.disabled = false
     }
+  }
+}
+
+export async function connect(student, find, openRecommendation) {
+  if (!hasRecommendations(await status)) return
+  const btn = document.querySelector('#random')
+  btn.textContent = 'Подбери мне задачу'
+  bindRecommendation(btn, document.querySelector('#recommend-feedback'), student, find, openRecommendation)
+}
+
+export async function restoreNextRecommendation(root, student, taskId, find, openRecommendation) {
+  if (!hasRecommendations(await status) || !root.isConnected) return
+  bindRecommendation(root.querySelector('button'), root.querySelector('[role="status"]'),
+    student, find, openRecommendation)
+  try {
+    const data = await request('/profile/' + student)
+    if (data.solved_task_ids.includes(taskId)) root.hidden = false
+  } catch {
+    // Если профиль недоступен, кнопка появится после успешной серверной проверки.
   }
 }
 
@@ -47,10 +66,10 @@ export function showRecommendation(root, task, recommendation) {
     Timeout: 'код выполняется слишком долго',
   }
   const errors = Array.isArray(recommendation.typical_errors) ? recommendation.typical_errors : []
+  const details = root.querySelector('.recommendation-errors')
+  details.hidden = !errors.length
   if (errors.length) {
-    const details = root.querySelector('.recommendation-errors')
     details.textContent = 'Частые ошибки в профиле — ' + errors.map(error => names[error] || error).join(', ')
-    details.hidden = false
   }
   root.hidden = false
 }
