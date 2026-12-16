@@ -1,4 +1,4 @@
-import {connect, mountTutor, profile, restoreNextRecommendation, showRecommendation} from './tutor.js'
+import {connect, enableNextRecommendation, mountTutor, profile, restoreNextRecommendation, showRecommendation} from './tutor.js'
 import '@fontsource-variable/golos-text'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource/press-start-2p/latin.css'
@@ -297,16 +297,17 @@ function showReport(task, data) {
     save()
   }
   tone(won ? [523,659,784,1046] : [392,330])
-  const next = tasks.find(t => !isSolved(t))
   $('#output').innerHTML = `<h3 class="${won ? 'win' : ''}">${won ? sprite('star') : ''}Прошло проверок: ${passed} из ${data.results.length}</h3>
     ${data.results.map(test => `<div class="test ${test.passed ? 'pass' : 'fail'}">
       ${icon(test.passed ? CircleCheck : CircleX,18)}
       <div><code>${escapeHTML(test.call)}</code>
       ${test.passed ? '' : test.error ? `<p>${escapeHTML(test.error)}</p>` :
       `<p>Ожидалось <code>${escapeHTML(test.expected)}</code>, получилось <code>${escapeHTML(test.actual)}</code></p>`}</div>
-    </div>`).join('')}
-    ${won ? `<a class="solid" href="${next ? '#task/' + next.id : '#tasks'}">${next ? 'Следующая задача' : 'К списку задач'}${icon(ArrowRight,18)}</a>` : ''}`
-  if (won) $('#task-state').innerHTML = icon(CircleCheck,18) + 'Решено'
+    </div>`).join('')}`
+  if (won) {
+    $('#task-state').innerHTML = icon(CircleCheck,18) + 'Решено'
+    $('#next-recommendation').hidden = false
+  }
 }
 
 function checkCode() {
@@ -344,6 +345,10 @@ async function openTask(task) {
         <div class="problem-meta">${sprite(topicIcons[task.topic])} ${task.topic} ${levelLabel(task)} ${bookmark(task)}</div>
         <h1>${task.title}</h1>
         <div id="task-state">${isSolved(task) ? icon(CircleCheck,18) + 'Решено' : ''}</div>
+        <section id="next-recommendation" ${isSolved(task) ? '' : 'hidden'}>
+          <button type="button" class="solid">Следующая задача</button>
+          <p role="status"></p>
+        </section>
         <aside id="recommendation" aria-label="Почему эта задача" tabindex="-1" hidden>
           <strong>Почему эта задача</strong>
           <p class="recommendation-reason"></p>
@@ -355,10 +360,6 @@ async function openTask(task) {
         <div id="hints"></div>
         <button id="hint" class="outline">${icon(Lightbulb,19)}Подсказка</button>
         <section id="mentor"></section>
-        <section id="next-recommendation" hidden>
-          <button type="button" class="solid">Подобрать следующую задачу</button>
-          <p role="status"></p>
-        </section>
       </div>
       <div class="coding">
         <div class="editor-frame">
@@ -378,6 +379,10 @@ async function openTask(task) {
   if (!reason.hidden) reason.focus({preventScroll:true})
   recommendation = undefined
   const nextRecommendation = $('#next-recommendation')
+  nextRecommendation.querySelector('button').onclick = () => {
+    const next = tasks.find(item => !isSolved(item))
+    location.hash = next ? 'task/' + next.id : 'tasks'
+  }
   restoreNextRecommendation(nextRecommendation, state.student, task.id, findTask, openRecommendation)
   let hint = 0
   $('#hint').onclick = () => {
@@ -401,7 +406,7 @@ async function openTask(task) {
     if (!isSolved(task)) { state.solved.push(task.id); save() }
     if (nextRecommendation.isConnected) {
       $('#task-state').innerHTML = icon(CircleCheck,18) + 'Решено'
-      nextRecommendation.hidden = false
+      enableNextRecommendation(nextRecommendation, state.student, findTask, openRecommendation)
     }
   })
 }
