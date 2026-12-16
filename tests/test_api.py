@@ -27,7 +27,7 @@ def fake_tutor(req, err):   # настоящий тьютор не должен 
 
 
 routes.set_agents(dataclasses.replace(stub_agents(), tutor=fake_tutor))
-client = TestClient(app)
+client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 12345))
 
 
 def post(student, message="проверьте", code=None):
@@ -264,3 +264,17 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_local_api_checks_peer_host_and_post_origin():
+    host = "http://127.0.0.1:8765"
+    loopback = ("127.0.0.1", 12345)
+    with TestClient(app, base_url=host, client=loopback) as local:
+        assert local.get("/health").status_code == 200
+        assert local.get("/health", headers={"Host": "example.invalid"}).status_code == 400
+        endpoint = "/reset/security-check"
+        assert local.post(endpoint, headers={"Origin": "https://example.invalid"}).status_code == 403
+        assert local.post(endpoint, headers={"Origin": host}).status_code == 200
+
+    with TestClient(app, base_url=host, client=("192.0.2.1", 12345)) as remote:
+        assert remote.get("/health").status_code == 403

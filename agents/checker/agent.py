@@ -12,6 +12,7 @@ analyze(request, llm, stats=None) -> (CheckVerdict, ErrorAnalysis | None)
 Если передать словарь stats, агент заполнит его для замера качества (benchmarks/eval_checker.py):
   llm_calls, tool_called_by_model, json_valid_first_try, no_code_first_try, retries.
 """
+from collections.abc import Callable
 import logging
 import re
 
@@ -72,7 +73,9 @@ def _analysis_problem(analysis: ErrorAnalysis, task_id: str, verdict: CheckVerdi
     return None
 
 
-def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[CheckVerdict, ErrorAnalysis | None]:
+def analyze(request: CheckRequest, llm, stats: dict | None = None, *,
+            run_check: Callable[[CheckRequest], CheckVerdict] | None = None) -> tuple[CheckVerdict, ErrorAnalysis | None]:
+    verify = check if run_check is None else run_check
     st = stats if stats is not None else {}
     st.update(llm_calls=0, tool_called_by_model=False, retries=0)
     try:
@@ -80,7 +83,7 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
     except Exception as exc:
         st["llm_error"] = type(exc).__name__
         log.warning("Checker model unavailable: %s", st["llm_error"])
-        return check(request), None
+        return verify(request), None
     messages = [
         SystemMessage(content=CHECKER_SYSTEM_PROMPT),
         HumanMessage(content=request.model_dump_json()),
@@ -95,7 +98,7 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
         except Exception as exc:
             st["llm_error"] = type(exc).__name__
             log.warning("Checker model unavailable: %s", st["llm_error"])
-            return verdict if verdict is not None else check(request), None
+            return verdict if verdict is not None else verify(request), None
         messages.append(ai)
 
         if ai.tool_calls:
@@ -108,18 +111,15 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
                 # Аргументы берём из запроса, а не из ответа модели:
                 # модель решает КОГДА вызвать, но не подменяет код студента.
                 if verdict is None:
-                    result = run_tests.invoke({"task_id": request.task_id,
-                                               "student_code": request.student_code})
-                    verdict = CheckVerdict.model_validate_json(result)
-                else:
-                    result = verdict.model_dump_json()
+                    verdict = verify(request)
+                result = verdict.model_dump_json()
                 messages.append(ToolMessage(content=result, tool_call_id=call["id"]))
             if verdict is not None and verdict.passed:
                 return verdict, None        # тесты зелёные, разбирать нечего
             continue
 
         if verdict is None:                  # модель ответила, не вызвав инструмент
-            verdict = check(request)
+            verdict = verify(request)
             if verdict.passed:
                 return verdict, None
             messages.append(HumanMessage(
@@ -146,4 +146,4 @@ def analyze(request: CheckRequest, llm, stats: dict | None = None) -> tuple[Chec
         messages.append(HumanMessage(
             content=f"Ответ не принят: {err}. Верни один JSON-объект по схеме."))
 
-    return verdict or check(request), None
+    return verdict or verify(request), None
