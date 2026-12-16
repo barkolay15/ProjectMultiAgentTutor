@@ -31,7 +31,7 @@ def api(monkeypatch):
     monkeypatch.setattr(routes, "_sessions", {})
     monkeypatch.setattr(routes, "_student_locks", {})
     monkeypatch.setattr(routes, "_runs", deque(maxlen=1000))
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 12345)) as client:
         yield client, routes
 
 

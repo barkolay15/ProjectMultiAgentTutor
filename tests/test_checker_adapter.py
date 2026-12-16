@@ -66,7 +66,7 @@ def test_identical_parallel_submissions_keep_their_own_analysis(monkeypatch):
     ready = threading.Barrier(2)
     local = threading.local()
 
-    def fake_checker(req, llm, stats):
+    def fake_checker(req, llm, stats, *, run_check=None):
         label = local.student
         return (CheckVerdict(task_id=req.task_id, passed=False),
                 ErrorAnalysis(task_id=req.task_id, category="logic", summary=label, hint_for_tutor="hint"))
@@ -127,3 +127,19 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_bound_runner_is_used_on_model_failure(monkeypatch):
+    from agents.checker import sandbox
+    from schemas.messages import CheckRequest, CheckVerdict
+
+    run = Mock(return_value=CheckVerdict(task_id="sample/sum_even", passed=True))
+    monkeypatch.setattr(sandbox, "check", run)
+    monkeypatch.setenv("CHECKER_RUNNER", "local")
+    model = Mock()
+    model.bind_tools.side_effect = ConnectionError("unavailable")
+    req = CheckRequest(task_id="sample/sum_even", student_code=RIGHT)
+    agents = with_real_checker(stub_agents(), model, runner="docker")
+
+    assert agents.check(req, None).passed
+    run.assert_called_once_with(req, runner="docker")

@@ -45,10 +45,13 @@ if _real_tutor:
     from core.adapters import with_real_tutor
     _agents = with_real_tutor(_agents)
 _real_checker = os.getenv("USE_REAL_CHECKER") == "1"
+_api_runner = "docker" if _real_checker else None
 if _real_checker:
     from core.adapters import with_real_checker
     from core.llm_client import get_llm
-    _agents = with_real_checker(_agents, get_llm())
+    if os.getenv("CHECKER_RUNNER", "docker") != "docker":
+        raise RuntimeError("Для реального проверяющего в API требуется CHECKER_RUNNER=docker.")
+    _agents = with_real_checker(_agents, get_llm(), runner=_api_runner)
 
 _sessions: dict[str, dict] = {}              # student_id -> {"task", "hint_level", "history", "solved"}
 _runs: deque[dict] = deque(maxlen=1000)      # последние ходы для /metrics
@@ -132,7 +135,7 @@ def info():
         "memory": _agents.memory_backend,
         "max_steps": MAX_STEPS,
         "bank": len(bank.all_tasks()),
-        "checker_runner": os.getenv("CHECKER_RUNNER", "local") if _real_checker else None,
+        "checker_runner": _api_runner,
         "selector": ("llm" if os.getenv("USE_LLM_SELECTOR") == "1" else "rules") if _real_checker else "stub",
         "demo": _demo_enabled(),
         "model": MODEL_NAME if _real_checker or _real_tutor else None,

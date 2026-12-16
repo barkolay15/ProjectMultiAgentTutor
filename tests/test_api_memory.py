@@ -24,7 +24,7 @@ def client(monkeypatch):
     monkeypatch.setattr(routes, "_sessions", {})
     monkeypatch.setattr(routes, "_student_locks", {})
     monkeypatch.setattr(routes, "_agents", with_real_memory(stub_agents()))
-    return TestClient(app)
+    return TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 12345))
 
 
 def seed(student):

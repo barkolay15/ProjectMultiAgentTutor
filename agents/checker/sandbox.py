@@ -148,10 +148,10 @@ def _run_docker(tests: list[str], student_code: str, timeout: float) -> subproce
     return proc
 
 
-def run_tests(task: dict, student_code: str, timeout: float = 5.0) -> CheckVerdict:
+def run_tests(task: dict, student_code: str, timeout: float = 5.0, *, runner: str | None = None) -> CheckVerdict:
     tid = task["task_id"]
     tests = task["tests"]
-    runner = os.getenv("CHECKER_RUNNER", "local")
+    runner = os.getenv("CHECKER_RUNNER", "local") if runner is None else runner
     if runner not in ("local", "docker"):
         raise ValueError(f"Неизвестный CHECKER_RUNNER: {runner}")
     execute = _run_docker if runner == "docker" else _run_local
@@ -181,7 +181,8 @@ def run_tests(task: dict, student_code: str, timeout: float = 5.0) -> CheckVerdi
     )
 
 
-def check(request: CheckRequest, tasks: dict[str, dict] | None = None) -> CheckVerdict:
+def check(request: CheckRequest, tasks: dict[str, dict] | None = None,
+          *, runner: str | None = None) -> CheckVerdict:
     """Точка входа для оркестратора: CheckRequest -> CheckVerdict."""
     tasks = tasks or load_tasks()
     task = tasks.get(request.task_id)
@@ -189,4 +190,4 @@ def check(request: CheckRequest, tasks: dict[str, dict] | None = None) -> CheckV
         return CheckVerdict(task_id=request.task_id, passed=False,
                             error_type="UnknownTask",
                             traceback_short=f"Нет задачи {request.task_id}")
-    return run_tests(task, request.student_code)
+    return run_tests(task, request.student_code, runner=runner)

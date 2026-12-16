@@ -6,6 +6,7 @@
 в узле check, а разбор хранит приватно в объекте вердикта этого хода.
 """
 import dataclasses
+from functools import partial
 
 from pydantic import PrivateAttr
 
@@ -33,12 +34,15 @@ def with_real_memory(agents: Agents) -> Agents:
                                memory_reset=reset_student_memory, memory_backend="sqlite")
 
 
-def with_real_checker(agents: Agents, llm) -> Agents:
+def with_real_checker(agents: Agents, llm, *, runner: str | None = None) -> Agents:
     from agents.checker.agent import analyze as checker_analyze
+    from agents.checker.sandbox import check as sandbox_check
+
+    run_check = partial(sandbox_check, runner=runner) if runner is not None else None
 
     def check(req, err):
         stats = {}
-        verdict, analysis = checker_analyze(req, llm, stats=stats)
+        verdict, analysis = checker_analyze(req, llm, stats=stats, run_check=run_check)
         result = _CheckerVerdict(**verdict.model_dump())
         result._analysis = analysis
         result._llm_error = stats.get("llm_error")
