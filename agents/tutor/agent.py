@@ -67,6 +67,14 @@ def check_leak(response_text: str) -> bool:
     if re.search(r"(?m)^\s*(for\s+.+?\s+in\s+.+?:|while\s+.+?:|if\s+.+?:)", response_text): return True
     return False
 
+_SERVICE_WORDS = ("json", "формат", "схем", "валидац", "контракт", "парс")
+
+
+def is_service_reply(text: str) -> bool:
+    """Отсекает служебные ответы модели (про JSON/формат/схему), которые не должны видеть студенты."""
+    low = (text or "").lower()
+    return any(w in low for w in _SERVICE_WORDS)
+
 # ==========================================
 # 3. ЗАЩИТА ОТ ВЗЛОМА ПРОМПТОВ (Jailbreak)
 # ==========================================
@@ -134,11 +142,14 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None, *, stats: dict | Non
             failed = ", ".join(req.verdict.failed_tests) if req.verdict.failed_tests else "неизвестно"
             verdict_text = f"Тесты провалены (ошибка {req.verdict.error_type}). Проваленные тесты: {failed}. Натолкни на мысль, но не давай код."
 
-    # Безопасно извлекаем поле analysis (если друг еще не влил свой PR со схемами)
-    analysis = getattr(req, "analysis", None)
+    analysis = req.analysis
     analysis_text = "Разбора нет."
     if analysis:
-        analysis_text = f"Тип ошибки: {analysis.category}. Суть: {analysis.summary}. Наводка: {analysis.hint_for_tutor}"
+        analysis_text = (
+            f"Тип ошибки: {analysis.category}. "
+            f"Суть: {analysis.summary}. "
+            f"Наводка: {analysis.hint_for_tutor}"
+        )
 
     system_msg = SYSTEM_PROMPT.format(
         hint_level=req.hint_level, task_statement=task_statement,
@@ -162,7 +173,8 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None, *, stats: dict | Non
             messages.append(AIMessage(content=item.get("text", "")))
     messages.append(HumanMessage(content=student_text(req.student_message, req.student_code)))
     
-    for attempt in range(2):
+    MAX_TUTOR_CALLS = 2
+    for attempt in range(MAX_TUTOR_CALLS):
         stats["calls"] += 1
         try:
             raw = llm.invoke(messages).content
@@ -171,24 +183,45 @@ def run_tutor(req: TutorRequest, err: Optional[str] = None, *, stats: dict | Non
             return TutorReply(message="Не удалось связаться с моделью. Попробуй ещё раз через минуту.",
                               hint_level=req.hint_level).model_dump_json()
 
-        reply, _ = parse_reply(TutorReply, raw) if isinstance(raw, str) else (None, None)
+        reply, parse_error = parse_reply(TutorReply, raw) if isinstance(raw, str) else (None, "не строка")
         if reply is None:
             stats["status"] = "invalid_json"
+            if attempt + 1 < MAX_TUTOR_CALLS:
+                messages.append(AIMessage(content=raw if isinstance(raw, str) else ""))
+                messages.append(HumanMessage(content=(
+                    f"Ответ не прошёл проверку JSON: {parse_error}. "
+                    "Верни строго JSON по схеме TutorReply, без пояснений и без текста вне JSON: "
+                    '{"message": "...", "hint_level": 1, "asks_to_run_code": false}'
+                )))
+                continue
             break
+
         # Проверяем текст, который увидит ученик, включая переносы строк после декодирования JSON.
         if not check_leak(reply.message):
+            if is_service_reply(reply.message):
+                stats["status"] = "service_filtered"
+                return TutorReply(
+                    message=(
+                        "Давай вернёмся к задаче. Как ты думаешь, "
+                        "что должна возвращать твоя функция на самом простом примере?"
+                    ),
+                    hint_level=req.hint_level,
+                ).model_dump_json()
+
             stats["status"] = "model"
             reply.hint_level = req.hint_level
             if note:
                 reply.message += f"\n\nШпаргалка · {note['title']}. {note['text']}"
             return reply.model_dump_json()
+
         stats["blocked"] += 1
         stats["status"] = "blocked"
-        if attempt == 0:
+        if attempt + 1 < MAX_TUTOR_CALLS:
             messages.append(AIMessage(content=raw))
             messages.append(HumanMessage(content=(
                 "Ответ содержит код. Задай только наводящий вопрос без синтаксиса Python. Верни строго JSON."
             )))
+            continue
 
     return TutorReply(message="Какой результат ты ожидаешь на самом простом примере?",
                       hint_level=req.hint_level).model_dump_json()
