@@ -11,6 +11,7 @@ CHECKER_RUNNER=docker запускает каждую проверку в нов
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -112,10 +113,38 @@ def _run_local(tests: list[str], student_code: str, timeout: float) -> subproces
         )
 
 
+def _docker_cli() -> str:
+    configured = os.getenv("DOCKER_CLI_PATH")
+    if configured:
+        path = Path(configured).expanduser()
+        if path.is_absolute() and path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+        raise RuntimeError("DOCKER_CLI_PATH должен указывать на исполняемый файл Docker по абсолютному пути.")
+
+    found = shutil.which("docker")
+    if found:
+        return found
+
+    candidates = []
+    if sys.platform == "darwin":
+        candidates = [
+            Path.home() / ".docker/bin/docker",
+            Path("/Applications/Docker.app/Contents/Resources/bin/docker"),
+        ]
+    elif sys.platform == "win32" and os.getenv("ProgramFiles"):
+        candidates = [Path(os.environ["ProgramFiles"]) / "Docker/Docker/resources/bin/docker.exe"]
+
+    for path in candidates:
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+    raise RuntimeError("Docker CLI не найден. Установите Docker или задайте DOCKER_CLI_PATH в .env.")
+
+
 def _run_docker(tests: list[str], student_code: str, timeout: float) -> subprocess.CompletedProcess:
+    cli = _docker_cli()
     name = f"tutor-check-{uuid4().hex}"
     command = [
-        "docker", "run", "--rm", "--interactive", "--pull=never", "--name", name,
+        cli, "run", "--rm", "--interactive", "--pull=never", "--name", name,
         "--network=none", "--read-only", "--cap-drop=ALL",
         "--security-opt=no-new-privileges", "--user=65534:65534",
         "--memory=128m", "--memory-swap=128m", "--cpus=1", "--pids-limit=32",
@@ -134,7 +163,7 @@ def _run_docker(tests: list[str], student_code: str, timeout: float) -> subproce
         # Таймаут CLI отличается от таймаута программы внутри контейнера.
         try:
             subprocess.run(
-                ["docker", "rm", "--force", name], capture_output=True, timeout=5,
+                [cli, "rm", "--force", name], capture_output=True, timeout=5,
             )
         except (OSError, subprocess.TimeoutExpired):
             pass

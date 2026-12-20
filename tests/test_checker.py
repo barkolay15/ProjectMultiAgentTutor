@@ -72,3 +72,27 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_docker_cli_uses_desktop_path_when_missing_from_path(monkeypatch, tmp_path):
+    from agents.checker import sandbox
+
+    cli = tmp_path / ".docker/bin/docker"
+    cli.parent.mkdir(parents=True)
+    cli.touch()
+    cli.chmod(0o700)
+    monkeypatch.delenv("DOCKER_CLI_PATH", raising=False)
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: None)
+    monkeypatch.setattr(sandbox.sys, "platform", "darwin")
+    monkeypatch.setattr(sandbox.Path, "home", lambda: tmp_path)
+    assert sandbox._docker_cli() == str(cli)
+
+
+def test_docker_cli_accepts_explicit_absolute_path(monkeypatch, tmp_path):
+    from agents.checker import sandbox
+
+    cli = tmp_path / "docker"
+    cli.touch()
+    cli.chmod(0o700)
+    monkeypatch.setenv("DOCKER_CLI_PATH", str(cli))
+    assert sandbox._docker_cli() == str(cli)
