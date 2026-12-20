@@ -1,0 +1,18 @@
+[
+  {"id":"new","topics":[],"level":"beginner","allowed":["mbpp/99","mbpp/666","mbpp/817","mbpp/678","mbpp/792","mbpp/904","mbpp/335","mbpp/534","mbpp/322","mbpp/476","mbpp/356","mbpp/435","mbpp/313","mbpp/310","mbpp/886","mbpp/870","mbpp/17"]},
+  {"id":"strings","topics":["строки"],"level":"beginner","allowed":["mbpp/666","mbpp/678","mbpp/534","mbpp/310"]},
+  {"id":"harder","topics":["строки"],"level":"intermediate","allowed":["mbpp/352","mbpp/862","mbpp/917","mbpp/668"]},
+  {"id":"lists","topics":["списки"],"level":"intermediate","allowed":["mbpp/508","mbpp/489","mbpp/216","mbpp/431","mbpp/573","mbpp/915","mbpp/777"]},
+  {"id":"nearest","topics":["словари"],"level":"advanced","allowed":["mbpp/40","mbpp/653"]},
+  {"id":"unknown","topics":["графы"],"level":"advanced","allowed":["mbpp/734","mbpp/30","mbpp/531","mbpp/608"]},
+  {"id":"memory","topics":["строки"],"level":"beginner","memory":["mbpp/666"],"allowed":["mbpp/678","mbpp/534","mbpp/310"]},
+  {"id":"session","topics":["строки"],"level":"beginner","session":["mbpp/666"],"allowed":["mbpp/678","mbpp/534","mbpp/310"]},
+  {"id":"both","topics":["строки"],"level":"beginner","memory":["mbpp/666"],"session":["mbpp/678","mbpp/534"],"allowed":["mbpp/310"]},
+  {"id":"next-topic","topics":["словари","строки"],"level":"intermediate","memory":["mbpp/40"],"session":["mbpp/653"],"allowed":["mbpp/352","mbpp/862","mbpp/917","mbpp/668"]},
+  {"id":"tie","topics":["строки"],"level":"intermediate","memory":["mbpp/352","mbpp/862","mbpp/917","mbpp/668"],"allowed":["mbpp/666","mbpp/678","mbpp/534","mbpp/310"]},
+  {"id":"exhausted","topics":["строки"],"level":"advanced","memory":"all","allowed":["mbpp/30"]},
+  {"id":"index-error","topics":["строки"],"level":"beginner","errors":["IndexError"],"allowed":["mbpp/534"]},
+  {"id":"type-error","topics":["строки"],"level":"beginner","errors":["TypeError"],"allowed":["mbpp/310"]},
+  {"id":"key-error","topics":["словари"],"level":"intermediate","errors":["KeyError"],"allowed":["mbpp/653"]},
+  {"id":"zero-division","topics":["списки"],"level":"beginner","errors":["ZeroDivisionError"],"allowed":["mbpp/886"]}
+]
